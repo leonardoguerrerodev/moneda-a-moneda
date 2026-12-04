@@ -1,0 +1,92 @@
+// calculos.js: solo matemática, sin pantalla. Lo usan app.js y pruebas.mjs.
+// Notación de la Tabla 1 v3: N = monedas de la meta, d = depósitos por semana, a = reto por semana.
+
+export const VALOR = 500;
+export const aMonedas = pesos => Math.ceil(pesos / VALOR); // N = M / 500, hacia arriba para llegar a la meta
+export const aPesos = monedas => monedas * VALOR;
+
+// ── Vectores ──
+export const suma = v => v.reduce((s, x) => s + x, 0);                // Σ
+export const acumulados = v => { let s = 0; return v.map(x => (s += x)); }; // Dₖ = d₁ + … + dₖ
+export const resta = (u, v) => u.map((x, i) => x - (v[i] ?? 0));       // u − v
+
+// ── Retos: cada uno devuelve a = (a₁, …, aₙ), las monedas de cada semana ──
+
+// Parejo: m monedas por semana durante t = N / m semanas (función lineal).
+export function retoParejo(N, m) {
+  return Array(Math.ceil(N / m)).fill(m);
+}
+
+// Escalera: 1, 2, 3, … hasta que n(n+1)/2 ≥ N → n² + n − 2N = 0 → n = ⌈(−1 + √(1 + 8N)) / 2⌉.
+export function retoEscalera(N) {
+  const n = Math.ceil((-1 + Math.sqrt(1 + 8 * N)) / 2);
+  return Array.from({ length: n }, (_, k) => k + 1);
+}
+
+// Con plazo: n semanas partiendo con a₁; de Sₙ = n/2·(2a₁ + (n − 1)d) = N se despeja d.
+export function aumentoConPlazo(N, n, a1) {
+  return (2 * N / n - 2 * a1) / (n - 1);
+}
+export function retoConPlazo(N, n, a1) {
+  if (n < 2) return [Math.max(N, a1)];
+  // d′ = ⌈d⌉: monedas enteras, así el total llega o supera la meta. El 1e-9 evita que 4,0000000001 suba a 5.
+  const d = Math.max(0, Math.ceil(aumentoConPlazo(N, n, a1) - 1e-9));
+  return Array.from({ length: n }, (_, k) => a1 + k * d);
+}
+
+// Si hay fecha límite y el ritmo no alcanza: monedas por semana que faltan = (N − llevo) / semanas restantes.
+export function faltaPorSemana(N, llevo, diasRestantes) {
+  return Math.ceil((N - llevo) / Math.max(1, diasRestantes / 7));
+}
+
+// ── Fechas → días y semanas desde que partió la alcancía ──
+const medianoche = f => { const d = new Date(f); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+// Math.round y no floor: con el cambio de horario un día puede durar 23 o 25 horas.
+export const diaDesde = (inicio, fecha) => Math.round((medianoche(fecha) - medianoche(inicio)) / 86400000);
+export function fechaDelDia(inicio, dia) {
+  const d = medianoche(inicio);
+  d.setDate(d.getDate() + dia);
+  return d;
+}
+
+// Vector d: monedas echadas en cada semana (semana 1 = días 0 a 6).
+export function vectorSemanal(depositos, inicio, semanas) {
+  const d = Array(semanas).fill(0);
+  for (const dep of depositos) {
+    const k = Math.floor(diaDesde(inicio, dep.fecha) / 7);
+    if (k >= 0 && k < semanas) d[k] += dep.n;
+  }
+  return d;
+}
+
+// Puntos (día, monedas acumuladas): uno por cada día distinto con depósitos.
+export function puntosDiarios(depositos, inicio) {
+  const porDia = new Map();
+  for (const dep of depositos) {
+    const x = diaDesde(inicio, dep.fecha);
+    porDia.set(x, (porDia.get(x) ?? 0) + dep.n);
+  }
+  let y = 0;
+  return [...porDia].sort((p, q) => p[0] - q[0]).map(([x, n]) => [x, (y += n)]);
+}
+
+// ── Ajuste lineal por mínimos cuadrados: y = m·x + b ──
+export function minimosCuadrados(puntos) {
+  const n = puntos.length;
+  let sx = 0, sy = 0, sxy = 0, sxx = 0;
+  for (const [x, y] of puntos) { sx += x; sy += y; sxy += x * y; sxx += x * x; }
+  const den = n * sxx - sx * sx;
+  if (den === 0) return null; // todos los puntos el mismo día: no hay recta
+  const m = (n * sxy - sx * sy) / den;
+  return { n, sx, sy, sxy, sxx, m, b: (sy - m * sx) / n };
+}
+
+// Proyección (F6): con 2 días distintos solo un ritmo preliminar; desde 3, la fecha x = (N − b) / m.
+export function proyeccion(puntos, N) {
+  if (puntos.length < 2) return { estado: 'pocos' };
+  const ajuste = minimosCuadrados(puntos);
+  if (!ajuste || ajuste.m <= 0) return { estado: 'sin-ritmo' };
+  const r = { ...ajuste, ritmoSemanal: ajuste.m * 7 };
+  if (puntos.length === 2) return { estado: 'preliminar', ...r };
+  return { estado: 'estimada', ...r, xMeta: (N - ajuste.b) / ajuste.m, diaMeta: Math.ceil((N - ajuste.b) / ajuste.m) };
+}

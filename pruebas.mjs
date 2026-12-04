@@ -1,0 +1,65 @@
+// node pruebas.mjs: casos de la §5 del plan de desarrollo v2. Sin salida = todo en verde.
+// ponytail: los casos de volumen y capacidad (F7) no van; F7 se cortó en la Fase 0.
+import assert from 'node:assert/strict';
+import * as c from './public/calculos.js';
+
+const cerca = (x, y, tol = 1e-3) => assert.ok(Math.abs(x - y) < tol, `${x} ≉ ${y}`);
+
+// Reto parejo / función lineal: 4 por semana, meta $100.000 → 50 semanas
+assert.equal(c.aMonedas(100000), 200);
+assert.equal(c.retoParejo(200, 4).length, 50);
+
+// Reto con plazo: 200 monedas, 10 semanas, parte con 2 → d = 4, última semana 38
+cerca(c.aumentoConPlazo(200, 10, 2), 4);
+const plazo = c.retoConPlazo(200, 10, 2);
+assert.equal(plazo.at(-1), 38);
+assert.equal(c.suma(plazo), 200);
+
+// Reto escalera / cuadrática: 200 monedas → 20 semanas, 210 monedas, $105.000
+const escalera = c.retoEscalera(200);
+assert.equal(escalera.length, 20);
+assert.equal(c.suma(escalera), 210);
+assert.equal(c.aPesos(210), 105000);
+
+// Mínimos cuadrados: (7, 4), (14, 7), (21, 13), meta 100 → m ≈ 0,643, b = −1, día 158
+const p = c.proyeccion([[7, 4], [14, 7], [21, 13]], 100);
+assert.equal(p.estado, 'estimada');
+cerca(p.m, 0.643);
+cerca(p.b, -1);
+assert.equal(p.diaMeta, 158);
+
+// Pocos datos: 2 días distintos → ritmo preliminar, sin fecha; 1 día → nada
+const pre = c.proyeccion([[7, 4], [14, 7]], 100);
+assert.equal(pre.estado, 'preliminar');
+assert.equal(pre.diaMeta, undefined);
+assert.equal(c.proyeccion([[7, 4]], 100).estado, 'pocos');
+
+// Reto con monedas enteras: 200 monedas, 10 semanas, parte con 1 → d = 4,22 → 5; 1, 6, …, 46; total 235
+cerca(c.aumentoConPlazo(200, 10, 1), 4.222);
+const enteras = c.retoConPlazo(200, 10, 1);
+assert.deepEqual([enteras[0], enteras[1], enteras.at(-1)], [1, 6, 46]);
+assert.equal(c.suma(enteras), 235);
+
+// Cumplimiento semanal: d = (3, 4, 2), a = (1, 2, 3) → d − a = (2, 2, −1)
+const d = [3, 4, 2], a = [1, 2, 3];
+assert.deepEqual(c.resta(d, a), [2, 2, -1]);
+
+// Adelantado o atrasado en el total: D = (3, 7, 9), A = (1, 3, 6), D − A = (2, 4, 3)
+const D = c.acumulados(d), A = c.acumulados(a);
+assert.deepEqual(D, [3, 7, 9]);
+assert.deepEqual(A, [1, 3, 6]);
+assert.deepEqual(c.resta(D, A), [2, 4, 3]);
+
+// Fechas → vector d y puntos: dos depósitos el día 0 se juntan en un punto; el día 8 cae en la semana 2
+const inicio = new Date(2026, 10, 1, 9).toISOString();
+const deps = [
+  { fecha: new Date(2026, 10, 1, 10).toISOString(), n: 2 },
+  { fecha: new Date(2026, 10, 1, 20).toISOString(), n: 1 },
+  { fecha: new Date(2026, 10, 9, 12).toISOString(), n: 3 },
+];
+assert.deepEqual(c.puntosDiarios(deps, inicio), [[0, 3], [8, 6]]);
+assert.deepEqual(c.vectorSemanal(deps, inicio, 2), [3, 3]);
+assert.equal(c.fechaDelDia(inicio, 8).getDate(), 9);
+
+// Fecha límite: faltan 161 monedas en 70 días (10 semanas) → 17 por semana
+assert.equal(c.faltaPorSemana(200, 39, 70), 17);
