@@ -34,11 +34,6 @@ export function retoConPlazo(N, n, a1) {
   return Array.from({ length: n }, (_, k) => a1 + k * d);
 }
 
-// Si hay fecha límite y el ritmo no alcanza: monedas por semana que faltan = (N − llevo) / semanas restantes.
-export function faltaPorSemana(N, llevo, diasRestantes) {
-  return Math.ceil((N - llevo) / Math.max(1, diasRestantes / 7));
-}
-
 // ── Fechas → días y semanas desde que partió la alcancía ──
 const medianoche = f => { const d = new Date(f); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 // Math.round y no floor: con el cambio de horario un día puede durar 23 o 25 horas.
@@ -90,3 +85,10 @@ export function proyeccion(puntos, N) {
   if (puntos.length === 2) return { estado: 'preliminar', ...r };
   return { estado: 'estimada', ...r, xMeta: (N - ajuste.b) / ajuste.m, diaMeta: Math.ceil((N - ajuste.b) / ajuste.m) };
 }
+
+// Datos de ejemplo (demo y capturas): meta $100.000, reto escalera y 13 depósitos [día, monedas] en 8 semanas.
+// d = (2, 3, 3, 5, 4, 7, 8, 6) → D₈ = 38 y A₈ = 36: «Vas 2 monedas adelante».
+export const EJEMPLO = {
+  N: 200, tipo: 'escalera', hoy: 52,
+  dias: [[1, 2], [8, 1], [11, 2], [15, 3], [22, 2], [25, 3], [29, 4], [36, 3], [39, 4], [43, 5], [46, 3], [50, 4], [52, 2]],
+};

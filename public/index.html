@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- index.html: una sola página con 4 tarjetas. app.js las llena; el formulario de Configurar ya viene escrito. -->
 <html lang="es-CL">
 <head>
   <meta charset="utf-8">
@@ -7,58 +8,54 @@
   <meta name="description" content="Junta monedas de $500 con un reto semanal y mira cuándo llegas a tu meta.">
   <meta name="theme-color" content="#F6F8FB" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0D1B36" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icono-192.png">
   <link rel="stylesheet" href="estilos.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <!-- Íconos de línea (reemplazan Material Symbols: así no dependen de internet) -->
-  <svg hidden>
-    <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
-    <symbol id="i-reto" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
-    <symbol id="i-proyeccion" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-6"/></symbol>
-    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="15" cy="6" r="2.5"/><circle cx="8" cy="12" r="2.5"/><circle cx="17" cy="18" r="2.5"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
-    <symbol id="i-sube" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
-    <symbol id="i-baja" viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M15 17h6v-6"/></symbol>
-    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-    <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
-    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-    <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
-  </svg>
-
   <header class="barra">
     <span class="logo" aria-hidden="true">$500</span>
-    <div>
-      <p class="marca">Moneda a Moneda</p>
-      <h1 id="titulo">Tu alcancía</h1>
-    </div>
+    <h1>Moneda a Moneda</h1>
   </header>
 
   <main>
-    <!-- Primera visita: 3 pasos. app.js lo llena y lo muestra si no hay meta guardada. -->
-    <section id="bienvenida" data-titulo="Bienvenida" hidden></section>
-    <section id="inicio" data-titulo="Tu alcancía" hidden></section>
-    <section id="depositos" data-titulo="Tus depósitos" hidden></section>
-    <section id="reto" data-titulo="Reto de ahorro" hidden></section>
-    <section id="proyeccion" data-titulo="Proyección" hidden></section>
-    <section id="ajustes" data-titulo="Ajustes" hidden></section>
+    <section class="tarjeta" id="alcancia" aria-label="Tu alcancía"></section>
+    <section class="tarjeta" id="reto" aria-label="Tu reto"></section>
+    <section class="tarjeta" id="proyeccion" aria-label="Proyección"></section>
+
+    <form class="tarjeta" id="configurar">
+      <h2>Configurar</h2>
+      <p class="chico solo-nuevo">Junta monedas de $500 con un reto semanal y mira cuándo llegas a tu meta.</p>
+      <label>¿Cuánto quieres juntar? ($)
+        <input type="number" name="pesos" inputmode="numeric" min="500" max="10000000" step="1" required value="100000">
+      </label>
+      <output class="chico" name="equivale"></output>
+      <fieldset class="opciones">
+        <legend>Reto</legend>
+        <label><input type="radio" name="tipo" value="parejo">Parejo: las mismas monedas cada semana</label>
+        <label><input type="radio" name="tipo" value="escalera" checked>Escalera: 1, 2, 3… una más cada semana</label>
+        <label><input type="radio" name="tipo" value="plazo">Con plazo: llegar en un número de semanas</label>
+      </fieldset>
+      <div class="campos">
+        <label class="si-parejo">Monedas por semana<input type="number" name="m" min="1" max="1000" step="1" value="4"></label>
+        <label class="si-plazo">Semanas<input type="number" name="n" min="2" max="104" step="1" value="10"></label>
+        <label class="si-plazo">Parto con<input type="number" name="a1" min="1" max="1000" step="1" value="1"></label>
+      </div>
+      <button class="btn principal">Guardar</button>
+      <button type="button" class="enlace solo-nuevo" data-accion="ejemplo">Probar con datos de ejemplo</button>
+    </form>
   </main>
 
-  <nav class="pestanas" aria-label="Secciones">
-    <a href="#inicio"><svg class="ic"><use href="#i-inicio"/></svg>Inicio</a>
-    <a href="#reto"><svg class="ic"><use href="#i-reto"/></svg>Reto</a>
-    <a href="#proyeccion"><svg class="ic"><use href="#i-proyeccion"/></svg>Proyección</a>
-    <a href="#ajustes"><svg class="ic"><use href="#i-ajustes"/></svg>Ajustes</a>
-  </nav>
-
-  <!-- Una sola hoja para todo: varias monedas, editar, ⓘ y confirmaciones -->
-  <dialog id="hoja"></dialog>
-
-  <div id="aviso" role="status" hidden>
-    <svg class="ic"><use href="#i-check"/></svg>
-    <span id="aviso-texto"></span>
-    <button type="button" id="deshacer">Deshacer</button>
-  </div>
+  <footer>
+    <p>🔒 Tus datos no salen de este teléfono: no hay cuentas ni servidor.</p>
+    <details>
+      <summary>Instalar la app</summary>
+      <p><b>iPhone:</b> en Safari, toca Compartir y luego “Agregar a inicio”.</p>
+      <p><b>Android:</b> en Chrome, abre el menú ⋮ y elige “Instalar app”.</p>
+      <p>Instalada funciona sin conexión, y Safari no borra tus datos.</p>
+    </details>
+    <button type="button" class="btn peligro" data-accion="borrar-todo">Borrar todos los datos</button>
+  </footer>
 </body>
 </html>

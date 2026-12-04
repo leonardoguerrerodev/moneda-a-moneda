@@ -61,5 +61,13 @@ assert.deepEqual(c.puntosDiarios(deps, inicio), [[0, 3], [8, 6]]);
 assert.deepEqual(c.vectorSemanal(deps, inicio, 2), [3, 3]);
 assert.equal(c.fechaDelDia(inicio, 8).getDate(), 9);
 
-// Fecha límite: faltan 161 monedas en 70 días (10 semanas) → 17 por semana
-assert.equal(c.faltaPorSemana(200, 39, 70), 17);
+// Datos de ejemplo: en la semana 8 D − A = 38 − 36 = 2, con 13 puntos y fecha estimada
+const E = c.EJEMPLO;
+const ini = c.fechaDelDia(new Date(), -E.hoy);
+const depE = E.dias.map(([x, n]) => ({ fecha: c.fechaDelDia(ini, x).toISOString(), n }));
+const k = Math.floor(E.hoy / 7);
+const DE = c.acumulados(c.vectorSemanal(depE, ini, k + 1)), AE = c.acumulados(c.retoEscalera(E.N));
+assert.equal(DE[k] - AE[k], 2);
+const ptsE = c.puntosDiarios(depE, ini);
+assert.equal(ptsE.length, 13);
+assert.equal(c.proyeccion(ptsE, E.N).estado, 'estimada');
