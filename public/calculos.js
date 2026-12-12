@@ -34,6 +34,14 @@ export function retoConPlazo(N, n, a1) {
   return Array.from({ length: n }, (_, k) => a1 + k * d);
 }
 
+// ── Cilindros (P4): cuántas monedas caben en la alcancía ──
+// Moneda de $500: 26 mm de diámetro y 1,6 mm de espesor, medida con pie de metro. Todo en cm.
+export const volumenCilindro = (diametro, alto) => Math.PI * (diametro / 2) ** 2 * alto; // V = π·r²·h
+export const V_MONEDA = volumenCilindro(2.6, 0.16); // ≈ 0,849 cm³
+export const ALCANCIA = { diametro: 8, alto: 8, f: 0.6 }; // f: factor de llenado (supuesto), por los huecos entre monedas
+// Hacia abajo: una moneda que no cabe entera no cabe.
+export const capacidad = (diametro, alto, f = ALCANCIA.f) => Math.floor(f * volumenCilindro(diametro, alto) / V_MONEDA);
+
 // ── Fechas → días y semanas desde que partió la alcancía ──
 const medianoche = f => { const d = new Date(f); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
 // Math.round y no floor: con el cambio de horario un día puede durar 23 o 25 horas.
@@ -87,7 +95,7 @@ export function proyeccion(puntos, N) {
 }
 
 // Datos de ejemplo (demo y capturas): meta $100.000, reto escalera y 13 depósitos [día, monedas] en 8 semanas.
-// d = (2, 3, 3, 5, 4, 7, 8, 6) → D₈ = 38 y A₈ = 36: «Vas 2 monedas adelante».
+// d = (2, 3, 3, 5, 4, 7, 8, 6) → D₈ = 38 y A₈ = 36: “Vas 2 monedas adelante”.
 export const EJEMPLO = {
   N: 200, tipo: 'escalera', hoy: 52,
   dias: [[1, 2], [8, 1], [11, 2], [15, 3], [22, 2], [25, 3], [29, 4], [36, 3], [39, 4], [43, 5], [46, 3], [50, 4], [52, 2]],

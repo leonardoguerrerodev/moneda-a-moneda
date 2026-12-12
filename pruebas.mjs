@@ -1,5 +1,4 @@
 // node pruebas.mjs: casos de la §5 del plan de desarrollo v2. Sin salida = todo en verde.
-// ponytail: los casos de volumen y capacidad (F7) no van; F7 se cortó en la Fase 0.
 import assert from 'node:assert/strict';
 import * as c from './public/calculos.js';
 
@@ -70,4 +69,15 @@ const DE = c.acumulados(c.vectorSemanal(depE, ini, k + 1)), AE = c.acumulados(c.
 assert.equal(DE[k] - AE[k], 2);
 const ptsE = c.puntosDiarios(depE, ini);
 assert.equal(ptsE.length, 13);
-assert.equal(c.proyeccion(ptsE, E.N).estado, 'estimada');
+assert.equal(c.proyeccion(ptsE, E.N).diaMeta, 276);
+
+// Cumplimiento semanal del ejemplo: d − a
+assert.deepEqual(c.resta(c.vectorSemanal(depE, ini, k + 1), c.retoEscalera(E.N)), [1, 1, 0, 1, -1, 1, 1, -2]);
+
+// Cilindro: moneda de 26 × 1,6 mm; 1.000 cm³ con f = 0,6 → 706 monedas; alcancía de 8 × 8 cm → 284, llena el día 390
+cerca(c.V_MONEDA, 0.849);
+cerca(c.volumenCilindro(10, 40 / Math.PI), 1000);
+assert.equal(c.capacidad(10, 40 / Math.PI), 706);
+const { diametro, alto, f } = c.ALCANCIA;
+assert.equal(c.capacidad(diametro, alto, f), 284);
+assert.equal(c.proyeccion(ptsE, 284).diaMeta, 390);

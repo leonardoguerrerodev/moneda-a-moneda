@@ -1,0 +1,10 @@
+name = "moneda-a-moneda"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+# El dominio queda declarado aquí: sobrevive a cada despliegue.
+routes = [{ pattern = "moneda.obsedium.cl", custom_domain = true }]
+
+# Sitio solo estático: Cloudflare sirve public/ directo.
+[assets]
+directory = "./public"

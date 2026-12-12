@@ -63,6 +63,14 @@ progress { width: 100%; height: 12px; accent-color: var(--laton); }
 .estado.bien { background: var(--exito); color: var(--sobre-exito); }
 .estado.mal { background: var(--alerta); color: var(--sobre-alerta); }
 
+/* Chanchito: el relleno sube con las monedas */
+.chanchito { display: flex; align-items: center; gap: 16px; }
+.chanchito svg { width: 136px; flex: none; }
+.chanchito .vacio { fill: var(--tarjeta-2); }
+.chanchito .lleno { fill: var(--laton); }
+.chanchito .borde { fill: none; stroke: var(--texto-2); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chanchito .ojo { fill: var(--texto); }
+
 /* Depósitos */
 .lista { list-style: none; margin: 0; padding: 0; }
 .lista li { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
@@ -78,17 +86,18 @@ details > * + * { margin-top: 8px; }
 .grafico text { font-size: 10px; fill: currentColor; }
 .grafico .eje { fill: none; stroke: var(--borde); }
 .grafico .meta { stroke: var(--laton); stroke-dasharray: 4 4; }
+.grafico .tope { stroke: var(--error); stroke-dasharray: 2 4; }
 .grafico .recta { stroke: var(--azul); stroke-width: 2; }
 .grafico circle { fill: var(--texto); }
 
 /* Formulario: los campos del reto aparecen según el tipo elegido, sin JS */
 label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; }
 input[type="number"] { min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--borde); background: var(--tarjeta); font-weight: 600; width: 100%; }
-.opciones { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.opciones legend { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.opciones, .medidas { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+legend { padding: 0; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
 .opciones label { flex-direction: row; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; font-size: 15px; }
 .opciones input { width: 22px; height: 22px; accent-color: var(--laton); flex: none; }
-.campos { display: flex; gap: 12px; }
+.campos { display: flex; gap: 12px; align-items: end; }
 .campos > * { flex: 1; }
 .si-parejo, .si-plazo { display: none; }
 form:has([value="parejo"]:checked) .si-parejo, form:has([value="plazo"]:checked) .si-plazo { display: flex; }
