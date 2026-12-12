@@ -3,6 +3,7 @@ import * as c from './calculos.js';
 
 const CLAVE = 'moneda-a-moneda';
 const PESTANAS = ['alcancia', 'reto', 'proyeccion', 'ajustes'];
+const TITULO = document.title;
 const NOMBRES = { parejo: 'Parejo', escalera: 'Escalera', plazo: 'Con plazo' };
 const $ = sel => document.querySelector(sel);
 const form = $('#configurar');
@@ -34,6 +35,8 @@ const cuenta = lineas => `<div class="cuenta">${lineas.map(l => `<p>${l}</p>`).j
 // Qué es cada letra: va en cada cuenta, porque d o n no significan lo mismo en todas
 const letras = pares => `<p class="chico"><b>Qué significa cada letra o símbolo</b></p><dl class="letras">${pares.map(([l, q]) => `<div><dt>${l}</dt><dd>${q}</dd></div>`).join('')}</dl>`;
 const comoSeCalcula = (id, html) => `<div class="tarjeta cuentas"><details id="${id}"><summary>¿Cómo se calcula?</summary><div>${html}</div></details></div>`;
+
+const zoom = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16; // 1 con la letra normal: los gráficos le hacen espacio
 
 // Datos derivados del estado
 const llevo = () => c.suma(s.depositos.map(d => d.n));
@@ -70,8 +73,9 @@ function pintarAlcancia() {
     : `Esta semana llevas <b>${miles(van)}</b> de las <b>${miles(toca)}</b> del reto.`;
   $('#monedas').innerHTML = listo || k >= g.n || toca > 20 ? '' : Array.from({ length: toca }, (_, i) => `<i${i < van ? ' class="echada"' : ''}></i>`).join('');
 
-  // Chanchito: se llena desde abajo según lo físico (llevo / capacidad), no según la meta. La guata va de y = 92 a y = 18
-  $('#nivel').style.transform = `translateY(${L ? 92 - 74 * lleno : 100}px)`;
+  // Chanchito: se llena desde abajo según lo físico (llevo / capacidad), no según la meta. El hueco va de y = 80 a y = 30; con una moneda ya se ve algo
+  $('#nivel').style.transform = `translateY(${L ? 76 - 46 * lleno : 100}px)`;
+  $('#chanchito').classList.toggle('contento', listo);
   $('#chanchito').setAttribute('aria-label', `Alcancía llena al ${pct} %`);
   $('#caben').innerHTML = `Caben <b>${mon(C)}</b> y va llena al <b>${pct}\u00a0%</b>.${C < N ? ' Tu meta no cabe: tendrás que vaciarla antes de llegar.' : ''}`;
 
@@ -164,10 +168,10 @@ function pintarReto() {
     ${comoSeCalcula('info-reto', `${cuenta(lineas)}<p class="chico">Se redondea hacia arriba para llegar a la meta con monedas enteras.</p>${letras([...leyenda, ['≈', 'aproximadamente: el número está redondeado']])}`)}`;
 }
 
-// Barras: los vectores a (contorno) y d (relleno), hasta 12 semanas alrededor de la actual
+// Barras: los vectores a (contorno) y d (relleno), hasta 12 semanas alrededor de la actual (menos si la letra es grande)
 function graficoReto({ a, d, k }) {
-  const W = 320, H = 170, abajo = 24, arriba = 18, VER = 12;
-  const de = Math.max(0, Math.min(k - 7, a.length - VER)), ver = [...a.keys()].slice(de, de + VER);
+  const z = zoom(), W = 320, H = 128 + 42 * z, abajo = 24 * z, arriba = 18 * z, VER = Math.max(5, Math.floor(12 / z));
+  const de = Math.max(0, Math.min(k - Math.round(VER * .6), a.length - VER)), ver = [...a.keys()].slice(de, de + VER);
   const paso = W / Math.max(ver.length, 6), ancho = paso * .72;
   const yMax = Math.max(1, ...ver.map(i => Math.max(a[i], d[i])));
   const alto = y => y / yMax * (H - abajo - arriba);
@@ -178,7 +182,7 @@ function graficoReto({ a, d, k }) {
     ${ver.map((i, j) => { const x = j * paso + (paso - ancho) / 2, cx = x + ancho / 2; return `
       ${barra('echado', x, d[i], ancho)}${barra('pedido', x, a[i], ancho)}
       <text x="${cx}" y="${H - abajo - alto(Math.max(a[i], d[i])) - 5}" text-anchor="middle"${i > k ? '' : ' class="fuerte"'}>${numero(i)}</text>
-      ${i === k ? `<rect class="ahora" x="${cx - 12}" y="${H - 19}" width="24" height="19" rx="9"/>` : ''}<text x="${cx}" y="${H - 5}" text-anchor="middle">${i + 1}</text>`; }).join('')}
+      ${i === k ? `<rect class="ahora" x="${cx - 12 * z}" y="${H - 19 * z}" width="${24 * z}" height="${19 * z}" rx="${9 * z}"/>` : ''}<text x="${cx}" y="${H - 5 * z}" text-anchor="middle">${i + 1}</text>`; }).join('')}
     <path class="eje" d="M0 ${H - abajo}H${W}"/>
   </svg>`;
 }
@@ -262,12 +266,12 @@ function pintarProyeccion() {
 
 // Gráfico: puntos, recta y = m·x + b, meta N y capacidad C si es menor que la meta. La escala a pantalla también es lineal.
 function grafico(pts, p, N, C) {
-  const W = 320, H = 220, izq = 4, abajo = 22, arriba = 22, der = 6;
+  const z = zoom(), W = 320, H = 176 + 44 * z, izq = 4, abajo = 22 * z, arriba = 22 * z, der = 6;
   const [xFin, yFin] = pts.at(-1), xMax = Math.max(p.diaMeta ?? 0, xFin, 1), yMax = Math.max(N, yFin);
   const X = x => izq + x / xMax * (W - izq - der);
   const Y = y => H - abajo - y / yMax * (H - abajo - arriba);
   const x0 = Math.max(0, -p.b / p.m), x1 = p.diaMeta ?? xFin;
-  const dia = x => fechaCorta(c.fechaDelDia(s.inicio, x)), finalTexto = X(xFin) > 220;
+  const dia = x => fechaCorta(c.fechaDelDia(s.inicio, x)), finalTexto = X(xFin) > 320 - 100 * z;
   return `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monedas acumuladas por día y recta de proyección hasta la meta de ${mon(N)}">
     <path class="eje" d="M${izq} ${arriba}V${H - abajo}H${W - der}"/>
     <line class="meta" x1="${izq}" x2="${W - der}" y1="${Y(N)}" y2="${Y(N)}"/>
@@ -276,9 +280,9 @@ function grafico(pts, p, N, C) {
     ${pts.map(([x, y]) => `<circle cx="${X(x)}" cy="${Y(y)}" r="3"/>`).join('')}
     ${C < N ? `<text x="${W - der}" y="${Y(C) - 6}" text-anchor="end">Alcancía llena: ${miles(C)}</text>` : ''}
     <text x="${izq}" y="${Y(N) - 7}" class="fuerte">Meta: ${mon(N)}</text>
-    <text x="${finalTexto ? X(xFin) : X(xFin) + 24}" y="${finalTexto ? Math.max(Y(yFin) - 12, arriba + 16) : Math.min(Y(yFin) + 4, H - abajo - 6)}" text-anchor="${finalTexto ? 'end' : 'start'}" class="fuerte">Llevas ${miles(yFin)}</text>
-    <text x="${izq}" y="${H - 5}">${dia(0)}</text>
-    <text x="${W - der}" y="${H - 5}" text-anchor="end">${dia(xMax)}</text>
+    <text x="${finalTexto ? X(xFin) : X(xFin) + 24}" y="${finalTexto ? Math.max(Y(yFin) - 12, arriba + 16 * z) : Math.min(Y(yFin) + 4, H - abajo - 6)}" text-anchor="${finalTexto ? 'end' : 'start'}" class="fuerte">Llevas ${miles(yFin)}</text>
+    <text x="${izq}" y="${H - 5 * z}">${dia(0)}</text>
+    <text x="${W - der}" y="${H - 5 * z}" text-anchor="end">${dia(xMax)}</text>
   </svg>`;
 }
 
@@ -301,6 +305,7 @@ function mostrarPestana() {
     $('#' + id).classList.toggle('activa', id === cual);
     const a = $(`.pestanas [href="#${id}"]`);
     if (id === cual) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (id === cual) document.title = id === 'alcancia' ? TITULO : `${a.textContent} · ${TITULO}`;
   }
 }
 const ir = id => { history.replaceState(null, '', location.pathname + (id === 'alcancia' ? '' : '#' + id)); mostrarPestana(); scrollTo(0, 0); };
@@ -369,7 +374,7 @@ function avisar(texto, antes) {
   $('#aviso-texto').textContent = texto;
   $('#aviso').classList.add('visible');
   clearTimeout(reloj);
-  reloj = setTimeout(() => $('#aviso').classList.remove('visible'), 7000);
+  reloj = setTimeout(() => $('#aviso').classList.remove('visible'), 20000); // 20 s: alcanza para leerlo con calma o con lector de pantalla
 }
 function agregar(n, f = new Date()) {
   const antes = JSON.stringify(s);
@@ -422,6 +427,7 @@ varias.addEventListener('submit', e => {
   const [y, m, d] = varias.dia.value.split('-').map(Number);
   agregar(+varias.n.value, varias.dia.value === isoDia(new Date()) ? new Date() : new Date(y, m - 1, d, 23, 59));
 });
+addEventListener('vista', pintar); // cambió la letra o el tema (vista.js)
 addEventListener('hashchange', () => { mostrarPestana(); scrollTo(0, 0); });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalador = e; $('#instalar').hidden = false; }); // solo Android y Chrome
 

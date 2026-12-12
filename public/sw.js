@@ -1,7 +1,7 @@
 // sw.js: service worker. Guarda los archivos al instalarse, para que la app abra sin conexión.
 // ponytail: red primero; si con mala señal se pone lenta, pasar a caché primero con versión.
 const CACHE = 'moneda-a-moneda';
-const ARCHIVOS = ['./', 'app.js', 'calculos.js', 'estilos.css', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png'];
+const ARCHIVOS = ['./', 'app.js', 'calculos.js', 'vista.js', 'estilos.css', 'atkinson.woff2', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

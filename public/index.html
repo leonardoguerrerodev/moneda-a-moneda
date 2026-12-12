@@ -6,17 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Moneda a Moneda</title>
   <meta name="description" content="Junta monedas de $500 con un reto semanal y mira cuándo llegas a tu meta.">
-  <meta name="theme-color" content="#F6F8FB" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0D1B36" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F5F6F4">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icono-192.png">
   <link rel="stylesheet" href="estilos.css">
+  <script src="vista.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body class="nuevo">
   <!-- Íconos de línea, dibujados aquí para que funcionen sin conexión -->
   <svg hidden>
-    <symbol id="i-alcancia" viewBox="0 0 24 24"><path d="M4 12c0-4 3.500-6 8-6 1.500 0 2.500.2 3.500.6L18 5v3c1 .8 1.600 1.700 2 2.500h1.500V14H20c-.6 1-1.300 1.700-2 2.200V19h-3v-1.500H10V19H7v-2.300C5 15.600 4 14 4 12zM10 9h3.500"/></symbol>
+    <symbol id="i-alcancia" viewBox="0 0 24 24"><path d="M4 12c0-4 3.5-6 8-6 1.5 0 2.5.2 3.5.6L18 5v3c1 .8 1.6 1.7 2 2.5h1.5V14H20c-.6 1-1.3 1.7-2 2.2V19h-3v-1.5H10V19H7v-2.3C5 15.6 4 14 4 12zM10 9h3.5"/></symbol>
     <symbol id="i-reto" viewBox="0 0 24 24"><path d="M4 20v-4h4v-4h4V8h4V4h4v16z"/></symbol>
     <symbol id="i-proyeccion" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-6"/></symbol>
     <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h2M10 12h10M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
@@ -26,11 +26,18 @@
     <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
-    <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <!-- La moneda de $500: anillo plateado con laureles y estrella, centro dorado. Los colores van aquí: el CSS no llega a un <use> dentro de otro -->
+    <symbol id="moneda" viewBox="0 0 100 100">
+      <circle fill="#7C858C" cx="50" cy="50" r="49.5"/><circle fill="#C3C8CC" cx="50" cy="50" r="47.5"/>
+      <g id="rama"><path fill="none" stroke="#7C858C" stroke-width=".8" d="M36 89.2A41.6 41.6 0 0 1 22 19.5"/><path fill="#7C858C" d="M37.5 89.1Q36.8 85.2 33.1 83.7Q33.8 87.6 37.5 89.1M37.1 90.3Q33.4 88.8 30.1 91.1Q33.8 92.6 37.1 90.3M27.5 84.4Q27.8 80.4 24.7 78Q24.4 82 27.5 84.4M26.7 85.4Q23.6 82.9 19.9 84.2Q23 86.7 26.7 85.4M19.1 77.2Q20.5 73.4 18.1 70.2Q16.7 74 19.1 77.2M18.1 77.9Q15.7 74.7 11.7 74.9Q14.1 78.1 18.1 77.9M13 67.9Q15.3 64.6 13.8 60.9Q11.5 64.2 13 67.9M11.8 68.4Q10.4 64.7 6.6 63.8Q8 67.5 11.8 68.4M9.6 57.3Q12.7 54.8 12.2 50.9Q9.1 53.4 9.6 57.3M8.3 57.5Q7.9 53.5 4.3 51.7Q4.7 55.7 8.3 57.5M9 46.3Q12.7 44.7 13.4 40.7Q9.7 42.3 9 46.3M7.8 46.1Q8.5 42.2 5.6 39.5Q4.9 43.4 7.8 46.1M11.6 35.5Q15.5 34.9 17.2 31.3Q13.3 31.9 11.6 35.5M10.4 34.9Q12.1 31.3 10 27.9Q8.3 31.5 10.4 34.9M16.8 25.8Q20.8 26.3 23.4 23.2Q19.4 22.7 16.8 25.8M15.8 24.9Q18.5 21.9 17.4 18.1Q14.7 21.1 15.8 24.9"/></g>
+      <use href="#rama" transform="matrix(-1 0 0 1 100 0)"/>
+      <path fill="#7C858C" d="M50 4.9L50.9 7.4 53.5 7.5 51.4 9.1 52.2 11.6 50 10.1 47.8 11.6 48.6 9.1 46.5 7.5 49.1 7.4Z"/>
+      <circle fill="#D0A93A" stroke="#A9822A" stroke-width="2" cx="50" cy="50" r="33.5"/>
+    </symbol>
   </svg>
 
   <header class="barra">
-    <span class="logo" aria-hidden="true">$500</span>
+    <svg class="logo moneda" viewBox="0 0 100 100" aria-hidden="true"><use href="#moneda"/><text x="50" y="59" font-size="27">500</text></svg>
     <h1>Moneda a Moneda</h1>
   </header>
 
@@ -51,16 +58,26 @@
           <div class="monedas" id="monedas" aria-hidden="true"></div>
         </div>
         <div class="echar">
-          <svg class="chanchito" id="chanchito" viewBox="0 -2 136 100" role="img">
-            <clipPath id="ranura"><rect x="40" y="-24" width="60" height="49"/></clipPath>
-            <clipPath id="cuerpo"><path id="silueta" d="M22 54C22 30 42 18 68 18C76 18 83 19 90 22L104 12L105 31C111 36 115 42 117 48L128 50V68L116 71C112 78 107 83 101 86V96H87V91C81 92 74 92 68 92C63 92 58 92 53 91V96H39V85C28 78 22 67 22 54Z"/></clipPath>
-            <use class="vacio" href="#silueta"/>
-            <g clip-path="url(#cuerpo)"><rect class="lleno" id="nivel" width="136" height="100"/></g>
-            <g class="borde"><use href="#silueta"/><path d="M22 52C12 52 10 42 17 40M56 26H82"/></g>
-            <circle class="ojo" cx="102" cy="46" r="3"/>
-            <g clip-path="url(#ranura)"><g class="cae" id="cae"><circle cx="69" cy="-12" r="10"/><circle class="centro" cx="69" cy="-12" r="6"/></g></g>
+          <svg class="chanchito" id="chanchito" viewBox="0 0 136 110" role="img">
+            <clipPath id="ranura"><rect x="40" y="-40" width="50" height="60"/></clipPath>
+            <clipPath id="guata"><path id="hueco" d="M26 56C26 39 41 30 60 30C79 30 92 39 92 55C92 71 79 80 60 80C39 80 26 72 26 56Z"/></clipPath>
+            <pattern id="pila" patternUnits="userSpaceOnUse" width="21" height="14.8"><g transform="translate(5.2 4.6) rotate(-8)"><ellipse rx="5.6" ry="4.3" fill="#7C858C"/><ellipse rx="5" ry="3.7" fill="#C3C8CC"/><ellipse rx="3.3" ry="2.4" fill="#D0A93A"/></g><g transform="translate(15.7 4.6) rotate(5)"><ellipse rx="5.6" ry="4.3" fill="#7C858C"/><ellipse rx="5" ry="3.7" fill="#C3C8CC"/><ellipse rx="3.3" ry="2.4" fill="#D0A93A"/></g><g transform="translate(0 12) rotate(8)"><ellipse rx="5.6" ry="4.3" fill="#7C858C"/><ellipse rx="5" ry="3.7" fill="#C3C8CC"/><ellipse rx="3.3" ry="2.4" fill="#D0A93A"/></g><g transform="translate(10.5 12) rotate(-4)"><ellipse rx="5.6" ry="4.3" fill="#7C858C"/><ellipse rx="5" ry="3.7" fill="#C3C8CC"/><ellipse rx="3.3" ry="2.4" fill="#D0A93A"/></g><g transform="translate(21 12) rotate(8)"><ellipse rx="5.6" ry="4.3" fill="#7C858C"/><ellipse rx="5" ry="3.7" fill="#C3C8CC"/><ellipse rx="3.3" ry="2.4" fill="#D0A93A"/></g></pattern>
+            <ellipse class="suelo" cx="70" cy="104" rx="50" ry="4"/>
+            <path d="M17 58C5 58 4 45 13 44C19 43.5 19 51 13.5 50.5" fill="none" stroke="#C67A54" stroke-width="4.5" stroke-linecap="round"/>
+            <path class="fondo-patas" d="M36 80L38 102Q38.5 104 41 104H50Q52.5 104 53 102L55 88ZM84 88L86 102Q86.5 104 89 104H98Q100.5 104 101 102L104 78ZM84 24L96 6Q98 3.5 100 6.5L106 28Z"/>
+            <path class="barro" d="M14 56C14 30 38 16 66 16C92 16 108 27 114 42L127 45Q131 46 131 50V62Q131 66 127 66.5L114 69C106 84 90 92 66 92C36 92 14 80 14 56Z"/>
+            <path class="sombra" d="M14 56C14 80 36 92 66 92C90 92 106 84 114 69L127 66.5Q131 66 131 62V60C126 62 118 63 111 64C102 77 88 83 66 83C38 83 20 74 14 56Z"/>
+            <path class="luz" d="M97 11L100.5 24.5L91.5 23.5ZM24 41Q30 29 44 23.5Q46.5 23 46 25.5Q35 31 28 42Q25 44 24 41Z"/>
+            <use class="hueco" href="#hueco"/>
+            <g clip-path="url(#guata)"><rect id="nivel" width="136" height="90" fill="url(#pila)"/></g>
+            <use href="#hueco" fill="none" stroke="#A5552F" stroke-width="3"/>
+            <rect class="hueco" x="50" y="17.5" width="30" height="4" rx="2"/>
+            <circle class="ojo" id="ojo" cx="106" cy="43" r="3.2"/><path class="linea" id="ojo-feliz" d="M102 45Q106 39 110 45"/>
+            <ellipse class="sombra" cx="127.5" cy="54" rx="3.8" ry="7.5"/><path d="M127.5 50.5v1.6M127.5 56v1.6" class="linea"/>
+            <path class="linea" d="M110 61Q113.5 65 118 62.5"/>
+            <g clip-path="url(#ranura)"><g class="cae" id="cae"><circle cx="65" cy="-14" r="11" fill="#C3C8CC"/><circle cx="65" cy="-14" r="7" fill="#D0A93A"/></g></g>
           </svg>
-          <button type="button" class="mas-uno" data-accion="mas1">+1<small>moneda</small></button>
+          <button type="button" class="mas-uno" data-accion="mas1"><svg class="moneda" aria-hidden="true"><use href="#moneda"/></svg><span>+1</span><small>moneda</small></button>
         </div>
         <p class="chico" id="caben"></p>
         <button type="button" class="btn" data-accion="varias">Varias o de otro día</button>
@@ -84,6 +101,25 @@
     <section id="proyeccion"></section>
 
     <section id="ajustes">
+      <form class="tarjeta cuentas" id="vista">
+        <details><summary>Letra y accesibilidad</summary><div>
+          <fieldset><legend>Tamaño de letra</legend><div class="segmentos">
+            <label style="font-size: 15px"><input type="radio" name="letra" value="normal">Normal</label>
+            <label style="font-size: 18px"><input type="radio" name="letra" value="grande">Grande</label>
+            <label style="font-size: 21px"><input type="radio" name="letra" value="muy-grande">Muy grande</label>
+          </div></fieldset>
+          <fieldset><legend>Colores</legend><div class="segmentos">
+            <label><input type="radio" name="tema" value="auto">Automático</label>
+            <label><input type="radio" name="tema" value="claro">Claro</label>
+            <label><input type="radio" name="tema" value="oscuro">Oscuro</label>
+          </div></fieldset>
+          <label class="interruptor"><input type="checkbox" role="switch" name="grandes">Íconos y botones grandes</label>
+          <label class="interruptor"><input type="checkbox" role="switch" name="contraste">Más contraste</label>
+          <label class="interruptor"><input type="checkbox" role="switch" name="legible">Letra más fácil de leer</label>
+          <label class="interruptor"><input type="checkbox" role="switch" name="quieto">Menos movimiento</label>
+        </div></details>
+      </form>
+
       <form class="tarjeta" id="configurar">
         <div class="solo-nuevo intro">
           <h2>Dale una meta a tu alcancía</h2>
@@ -109,7 +145,7 @@
           <summary><span>Tu alcancía<output name="caben"></output></span></summary>
           <label class="interruptor"><input type="checkbox" role="switch" name="porVolumen">Medirla por su volumen (cm³ o litros)</label>
           <label class="por-volumen">Volumen (cm³)<input type="number" name="volumen" inputmode="decimal" min="10" max="800000" step="any" required disabled value="1000"></label>
-          <p class="chico por-volumen">1 litro son 1.000 cm³.</p>
+          <p class="chico por-volumen">1 litro son 1.0 cm³.</p>
           <p class="chico por-medidas">Mídela por dentro, como un cilindro.</p>
           <div class="campos por-medidas">
             <label>Diámetro (cm)<input type="number" name="diametro" inputmode="decimal" min="3" max="100" step="0.1" required value="8"></label>
