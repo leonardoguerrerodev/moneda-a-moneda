@@ -7,10 +7,14 @@ const NOMBRES = { parejo: 'Parejo', escalera: 'Escalera', plazo: 'Con plazo' };
 const $ = sel => document.querySelector(sel);
 const form = $('#configurar');
 
-// Estado: { N, reto: {tipo, m, n, a1, desde}, alcancia: {diametro, alto, f}, inicio, depositos: [{fecha, n}], ejemplo }
+// Estado: { N, reto: {tipo, m, n, a1, desde}, alcancia: {diametro, alto, f, volumen?}, inicio, depositos: [{fecha, n}], ejemplo }
 let s = cargar();
 function cargar() {
-  try { return JSON.parse(localStorage.getItem(CLAVE)) ?? {}; } catch { return {}; }
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE)) ?? {};
+    if (g.reto) for (const [k, v] of Object.entries({ m: 4, n: 10, a1: 1 })) g.reto[k] ||= v; // un 0 guardado por una versión vieja dejaba la app en blanco
+    return g;
+  } catch { return {}; }
 }
 const guardar = () => { localStorage.setItem(CLAVE, JSON.stringify(s)); llenarFormulario(); pintar(); };
 
@@ -19,7 +23,7 @@ const miles = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const pesos = n => '$' + miles(n);
 const mon = n => `${miles(n)} moneda${n === 1 ? '' : 's'}`;
 const sem = n => `${miles(n)} semana${n === 1 ? '' : 's'}`;
-const dec = (x, d = 1) => String(Number(x.toFixed(d))).replace('.', ',').replace('-', '−');
+const dec = (x, d = 1) => miles(String(Number(x.toFixed(d))).replace('.', ',')).replace('-', '−');
 const fecha = (f, forma = { day: 'numeric', month: 'long' }) => new Date(f).toLocaleDateString('es-CL', forma);
 const fechaLarga = f => fecha(f, { day: 'numeric', month: 'long', year: 'numeric' });
 const fechaCorta = f => fecha(f, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -27,12 +31,14 @@ const isoDia = f => { const d = new Date(f); return [d.getFullYear(), d.getMonth
 const sumaTexto = v => (v.length <= 6 ? v.map(miles).join(' + ') : `${v.slice(0, 3).map(miles).join(' + ')} + … + ${miles(v.at(-1))}`);
 const icono = id => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const cuenta = lineas => `<div class="cuenta">${lineas.map(l => `<p>${l}</p>`).join('')}</div>`;
+// Qué es cada letra: va en cada cuenta, porque d o n no significan lo mismo en todas
+const letras = pares => `<p class="chico"><b>Qué significa cada letra o símbolo</b></p><dl class="letras">${pares.map(([l, q]) => `<div><dt>${l}</dt><dd>${q}</dd></div>`).join('')}</dl>`;
 const comoSeCalcula = (id, html) => `<div class="tarjeta cuentas"><details id="${id}"><summary>¿Cómo se calcula?</summary><div>${html}</div></details></div>`;
 
 // Datos derivados del estado
 const llevo = () => c.suma(s.depositos.map(d => d.n));
 const alcancia = () => s.alcancia ?? c.ALCANCIA; // los datos guardados por versiones viejas no la traen
-const caben = ({ diametro, alto, f }) => c.capacidad(diametro, alto, f);
+const caben = a => c.monedasEnVolumen(c.volumenAlcancia(a), a.f);
 const desde = () => s.reto.desde ?? s.inicio; // cuándo partió el reto actual
 const base = () => c.separarDepositos(s.depositos, desde()).base; // monedas que ya estaban cuando partió
 const retoActual = () => c.reto(s.reto, Math.max(1, s.N - base()));
@@ -60,7 +66,8 @@ function pintarAlcancia() {
   $('#semana').innerHTML = listo ? 'Ya puedes abrir tu alcancía.'
     : k >= g.n ? `El reto ya terminó. Te faltan <b>${mon(N - L)}</b> para tu meta.`
     : van >= toca ? `Semana lista: te tocaba${toca === 1 ? '' : 'n'} <b>${miles(toca)}</b> y llevas <b>${miles(van)}</b>.`
-    : `Esta semana te toca${toca === 1 ? '' : 'n'} <b>${miles(toca)}</b> y llevas <b>${miles(van)}</b>.`;
+    : toca === 1 ? 'Esta semana te falta la moneda del reto.'
+    : `Esta semana llevas <b>${miles(van)}</b> de las <b>${miles(toca)}</b> del reto.`;
   $('#monedas').innerHTML = listo || k >= g.n || toca > 20 ? '' : Array.from({ length: toca }, (_, i) => `<i${i < van ? ' class="echada"' : ''}></i>`).join('');
 
   // Chanchito: se llena desde abajo según lo físico (llevo / capacidad), no según la meta. La guata va de y = 92 a y = 18
@@ -92,18 +99,35 @@ function pintarAlcancia() {
       `Reto: A = ${sumaTexto(g.a.slice(0, k + 1))} = ${miles(g.A[k])}`,
       `<b>D − A = ${miles(g.D[k])} − ${miles(g.A[k])} = ${dec(g.dif, 0)}</b>`,
     ])}
-    <p class="chico">Positivo: vas adelante. Negativo: te faltan monedas.</p>`;
+    <p class="chico">Positivo: vas adelante. Negativo: vas atrás del reto; si es solo por esta semana, todavía hay plazo.</p>
+    ${letras([
+      ['k', `el número de la semana; ahora es la ${k + 1}. Va chica y abajo para decir de qué semana se habla`],
+      ['dₖ', 'las monedas que echaste en la semana k'],
+      ['aₖ', 'las monedas que pide el reto en la semana k'],
+      ['d, a', 'la lista completa, semana por semana (son vectores)'],
+      ['D, A', 'las sumas hasta esta semana: lo que echaste y lo que pidió el reto'],
+    ])}`;
   $('#cuenta-alcancia').innerHTML = cuentaCilindro(C);
 }
 
 function cuentaCilindro(C) {
-  const { diametro, alto, f } = alcancia(), V = c.volumenCilindro(diametro, alto);
+  const { diametro, alto, f, volumen } = alcancia(), V = dec(c.volumenAlcancia(alcancia()));
   return `
-    <p>La moneda y la alcancía son cilindros: V = π·r²·h. El factor f descuenta los huecos entre monedas; 0,6 es un supuesto que puedes cambiar en Ajustes.</p>
+    <p>${volumen ? 'La moneda es un cilindro: V = π·r²·h. El volumen de la alcancía es el que anotaste.' : 'La moneda y la alcancía son cilindros: V = π·r²·h.'} El factor f descuenta los huecos entre monedas; 0,6 es un supuesto que puedes cambiar en Ajustes.</p>
     ${cuenta([
       `V moneda = π·1,3²·0,16 ≈ ${dec(c.V_MONEDA, 3)} cm³`,
-      `V alcancía = π·${dec(diametro / 2, 2)}²·${dec(alto, 2)} ≈ ${dec(V)} cm³`,
-      `<b>C = ⌊f · V alcancía / V moneda⌋ = ⌊${dec(f, 2)}·${dec(V)} / ${dec(c.V_MONEDA, 3)}⌋ = ${mon(C)} (${pesos(c.aPesos(C))})</b>`,
+      volumen ? `V alcancía = ${V} cm³` : `V alcancía = π·${dec(diametro / 2, 2)}²·${dec(alto, 2)} ≈ ${V} cm³`,
+      `<b>C = ⌊f · V alcancía / V moneda⌋ = ⌊${dec(f, 2)}·${V} / ${dec(c.V_MONEDA, 3)}⌋ = ${mon(C)} (${pesos(c.aPesos(C))})</b>`,
+    ])}
+    ${letras([
+      ['V', 'volumen: el espacio que ocupa, en cm³'],
+      ['π', 'el número pi, cerca de 3,1416'],
+      ['r', 'el radio: la mitad del diámetro, en cm'],
+      ['h', 'el alto; en la moneda, su espesor'],
+      ['f', 'factor de llenado: la parte del espacio que ocupan las monedas'],
+      ['C', 'capacidad: cuántas monedas caben'],
+      ['⌊ ⌋', 'redondear hacia abajo: una moneda que no cabe entera, no cabe'],
+      ['≈', 'aproximadamente: el número está redondeado'],
     ])}`;
 }
 
@@ -121,15 +145,23 @@ function pintarReto() {
   else lineas.push(
     `Sₙ = n/2 · (2a₁ + (n − 1)·d) = N`,
     `d = (2·${miles(N)}/${r.n} − 2·${r.a1}) / ${r.n - 1} ≈ ${dec(c.aumentoConPlazo(N, r.n, r.a1), 2)} → d′ = ⌈d⌉ = ${(a[1] ?? a[0]) - a[0]}`);
+  const meta = ['N', B ? 'las monedas que te faltaban al partir este reto' : 'la meta en monedas'];
+  const leyenda = {
+    parejo: [['m', 'las monedas que guardas cada semana'], ['t', 'el tiempo, en semanas'], ['S(t)', 'los pesos juntados después de t semanas'],
+      ['M', `${B ? 'lo que te faltaba' : 'la meta'} en pesos`], meta],
+    escalera: [['n', 'cuántas semanas dura el reto'], ['n²', 'n multiplicado por sí mismo'], meta, ['√', 'raíz cuadrada'], ['≥', 'mayor o igual que']],
+    plazo: [['n', 'cuántas semanas dura el reto'], ['a₁', 'las monedas de la primera semana'], ['d', 'cuántas monedas más pide cada semana'],
+      ['d′', 'ese aumento en monedas enteras'], ['Sₙ', 'la suma de las n semanas'], meta, ['⌈ ⌉', 'redondear hacia arriba']],
+  }[r.tipo];
   return `
     <div class="tarjeta">
       <h2>Reto ${NOMBRES[r.tipo].toLowerCase()}</h2>
-      <p>${sem(n)} para juntar <b>${mon(total)}</b> (${pesos(c.aPesos(total))}). La semana más cara pide ${mon(a.reduce((x, y) => Math.max(x, y)))}.</p>
+      <p>Dura <b>${sem(n)}</b> y la semana más cara pide <b>${mon(a.reduce((x, y) => Math.max(x, y)))}</b>.</p>
       ${graficoReto(g)}
       <p class="leyenda"><span><i class="pedido"></i>Pide el reto</span><span><i class="echado"></i>Echaste</span></p>
-      <p class="chico">${sumaTexto(a)} = ${miles(total)}.${total > N ? ` Son ${mon(total - N)} más que ${B ? 'lo que te faltaba' : 'tu meta'}.` : ''}${B ? ` Este reto partió el ${fecha(desde())}, cuando ya tenías ${mon(B)}.` : ''}</p>
+      <p class="chico">${sumaTexto(a)} = ${miles(total)} (${pesos(c.aPesos(total))}).${total > N ? ` Son ${mon(total - N)} más que ${B ? 'lo que te faltaba' : 'tu meta'}.` : ''}${B ? ` Este reto partió el ${fecha(desde())}, cuando ya tenías ${mon(B)}.` : ''}</p>
     </div>
-    ${comoSeCalcula('info-reto', `${cuenta(lineas)}<p class="chico">Se redondea hacia arriba para llegar a la meta con monedas enteras.</p>`)}`;
+    ${comoSeCalcula('info-reto', `${cuenta(lineas)}<p class="chico">Se redondea hacia arriba para llegar a la meta con monedas enteras.</p>${letras([...leyenda, ['≈', 'aproximadamente: el número está redondeado']])}`)}`;
 }
 
 // Barras: los vectores a (contorno) y d (relleno), hasta 12 semanas alrededor de la actual
@@ -151,6 +183,13 @@ function graficoReto({ a, d, k }) {
   </svg>`;
 }
 
+// Qué tan firme es la fecha: clase, ícono y texto
+const FIRMEZA = {
+  pocos: ['', 'reloj', 'Estimación con pocos datos: se afina con más días de depósitos'],
+  estable: ['', 'bien', 'Tu ritmo es estable'],
+  irregular: ['mal', 'proyeccion', 'Tu ritmo es irregular, la fecha puede moverse'],
+};
+
 // ── Pestaña Proyección: recta de mínimos cuadrados, fecha estimada y gráfico ──
 const LEJOS = 3650; // más de 10 años: la fecha exacta no dice nada útil
 function pintarProyeccion() {
@@ -161,20 +200,32 @@ function pintarProyeccion() {
     const faltan = Math.max(1, 3 - pts.length);
     return simple('¿Cuándo llegas?', `Echa monedas en 3 días distintos y aquí verás la fecha. Te falta${faltan === 1 ? '' : 'n'} ${faltan} día${faltan === 1 ? '' : 's'}.`);
   }
-  const lista = pts.length <= 4 ? pts.map(q => `(${q})`).join(', ') : `${pts.slice(0, 3).map(q => `(${q})`).join(', ')}, …, (${pts.at(-1)})`;
+  const abreviar = (v, sep) => (v.length <= 4 ? v : [...v.slice(0, 3), '…', v.at(-1)]).join(sep), lista = abreviar(pts.map(q => `(${q.map(miles).join(', ')})`), ', ');
   const lineas = [
     `Puntos (día, monedas): ${lista}`,
     `n = ${p.n} · Σx = ${miles(p.sx)} · Σy = ${miles(p.sy)} · Σxy = ${miles(p.sxy)} · Σx² = ${miles(p.sxx)}`,
     `<b>m = (n·Σxy − Σx·Σy) / (n·Σx² − (Σx)²) ≈ ${dec(p.m, 3)}</b> monedas por día`,
     `<b>b = (Σy − m·Σx) / n ≈ ${dec(p.b, 2)}</b>`,
   ];
-  const despeje = (meta, q) => `x = (${miles(meta)} − (${dec(p.b, 2)})) / ${dec(p.m, 3)} ≈ ${dec(q.xMeta)} → día ${miles(q.diaMeta)}`;
+  const despeje = (meta, q) => `x = (${miles(meta)} − ${p.b < 0 ? `(${dec(p.b, 2)})` : dec(p.b, 2)}) / ${dec(p.m, 3)} ≈ ${dec(q.xMeta)} → día ${miles(q.diaMeta)}`;
   // La alcancía se llena cuando la misma recta llega a C
   const C = caben(alcancia()), llena = c.proyeccion(pts, C), cuando = q => fechaLarga(c.fechaDelDia(s.inicio, q.diaMeta));
-  let titular = 'Falta un día más de depósitos para estimar la fecha', llenado = '';
+  let titular = 'Falta un día más de depósitos para estimar la fecha', llenado = '', aviso = '', distancias = '';
   if (p.estado === 'estimada') {
     titular = p.diaMeta > LEJOS ? 'A este ritmo faltan más de 10 años' : cuando(p);
     lineas.push(`m·x + b = ${miles(N)}  →  ${despeje(N, p)}`, `Alcancía llena: ${despeje(C, llena)}`);
+    const { d, max, r2 } = c.dispersion(pts, p), firme = c.fiabilidad(pts, r2), [cls, ico, txt] = FIRMEZA[firme];
+    aviso = `<p class="estado firmeza ${cls}">${icono(ico)}<span>${txt}</span></p>`;
+    distancias = `
+      <p>¿Qué tan firme es la fecha? La distancia dᵢ dice cuántas monedas sobre (+) o bajo (−) la recta quedó cada punto.</p>
+      ${cuenta([
+        'dᵢ = yᵢ − (m·xᵢ + b)',
+        `d = (${abreviar(d.map(x => dec(x, 2)), '; ')})`,
+        `La mayor distancia: ${dec(max, 2)} moneda${dec(max, 2) === '1' ? '' : 's'}`,
+        `<b>R² = 1 − Σdᵢ² / Σ(yᵢ − ȳ)² ≈ ${dec(r2, 3)}</b>`,
+      ])}
+      <p class="chico">${firme === 'pocos' ? 'Con menos de 4 días con depósitos, o menos de 7 días entre el primero y el último, no alcanza para saber si el ritmo es estable.'
+        : `Mientras más cerca de 1 está R², más cerca de la recta están los puntos. Desde ${dec(c.R_ESTABLE)} decimos que el ritmo es estable.`}</p>`;
     llenado = L >= C ? 'Tu alcancía ya está llena.'
       : llena.diaMeta > LEJOS ? ''
       : C < N ? `Tu meta no cabe en la alcancía: se llena antes, aprox. el <b>${cuando(llena)}</b>.`
@@ -184,13 +235,29 @@ function pintarProyeccion() {
     <div class="tarjeta">
       <h2>¿Cuándo llegas?</h2>
       <p>${p.estado === 'estimada' && p.diaMeta <= LEJOS ? 'Llegas a tu meta aprox. el' : ''}<span class="fecha" style="display:block">${titular}</span></p>
+      ${aviso}
       <p>Echas unas <b>${dec(p.ritmoSemanal)} monedas por semana</b> y te faltan <b>${mon(N - L)}</b>.</p>
       ${grafico(pts, p, N, C)}
       ${llenado && `<p class="chico">${llenado}</p>`}
     </div>
     ${comoSeCalcula('info-proyeccion', `
       <p>Cada punto es un día con depósitos: x = días desde que partiste, y = monedas acumuladas. La recta que mejor pasa por los puntos es y = m·x + b.</p>
-      ${cuenta(lineas)}`)}`;
+      ${cuenta(lineas)}${distancias}
+      ${letras([
+        ['x', 'el día, contado desde que partiste'],
+        ['y', 'las monedas acumuladas hasta ese día'],
+        ['n', 'cuántos puntos hay'],
+        ['Σ', 'suma de todos los puntos: Σx es la suma de todas las x'],
+        ['m', 'tu ritmo: monedas por día'],
+        ['b', 'la altura de la recta en el día 0'],
+        ...(distancias ? [
+          ['i', 'el número del punto (1 es el primero). Va chica y abajo: xᵢ, yᵢ y dᵢ son los valores de ese punto'],
+          ['dᵢ', 'la distancia del punto i a la recta, en monedas'],
+          ['ȳ', 'el promedio de todas las y'],
+          ['R²', 'qué tan cerca de la recta están los puntos; lo máximo es 1'],
+        ] : []),
+        ['≈', 'aproximadamente: el número está redondeado'],
+      ])}`)}`;
 }
 
 // Gráfico: puntos, recta y = m·x + b, meta N y capacidad C si es menor que la meta. La escala a pantalla también es lineal.
@@ -245,6 +312,8 @@ function llenarFormulario() {
     form.tipo.value = s.reto.tipo;
     for (const k of ['m', 'n', 'a1']) form[k].value = s.reto[k];
     for (const k of ['diametro', 'alto', 'f']) form[k].value = alcancia()[k];
+    form.porVolumen.checked = !!alcancia().volumen;
+    if (alcancia().volumen) form.volumen.value = alcancia().volumen;
   }
   vistaPrevia();
 }
@@ -254,7 +323,16 @@ function leerFormulario(tipo = form.tipo.value) {
   const cambia = !!s.N && (N !== s.N || tipo !== s.reto.tipo || usa.some(k => reto[k] !== s.reto[k]));
   return { N, reto, cambia, porJuntar: N - (!s.N ? 0 : cambia ? llevo() : base()) };
 }
+// Con “por su volumen” mandan los cm³; las medidas del cilindro se conservan por si se vuelve a ellas
+function leerAlcancia() {
+  const antes = alcancia(), medidas = { diametro: +form.diametro.value || antes.diametro, alto: +form.alto.value || antes.alto, f: +form.f.value };
+  return form.porVolumen.checked ? { ...medidas, volumen: +form.volumen.value } : medidas;
+}
 function vistaPrevia() {
+  form.volumen.disabled = !form.porVolumen.checked; // un campo oculto no puede frenar el envío
+  form.diametro.disabled = form.alto.disabled = form.porVolumen.checked;
+  form.m.disabled = form.tipo.value !== 'parejo';
+  form.n.disabled = form.a1.disabled = form.tipo.value !== 'plazo';
   const ver = { // una frase por reto, con la meta escrita
     parejo: a => `${mon(a[0])} por semana, durante ${sem(a.length)}.`,
     escalera: a => `Una más cada semana: ${sem(a.length)}, la última de ${mon(a.at(-1))}.`,
@@ -266,7 +344,8 @@ function vistaPrevia() {
   }
   const { N, cambia, porJuntar } = leerFormulario(), L = s.N ? llevo() : 0;
   form.equivale.value = N ? `Son ${mon(N)} de $500.` : 'Escribe un monto de $500 o más.';
-  form.caben.value = `${dec(+form.diametro.value)} × ${dec(+form.alto.value)} cm, caben ${mon(caben({ diametro: +form.diametro.value, alto: +form.alto.value, f: +form.f.value }))}`;
+  const A = leerAlcancia();
+  form.caben.value = `${form.porVolumen.checked ? `${dec(A.volumen)} cm³` : `${dec(A.diametro)} × ${dec(A.alto)} cm`}, caben ${mon(caben(A))}`;
   form.cambio.hidden = !(cambia && L);
   form.cambio.value = porJuntar > 0 ? `El reto nuevo parte hoy y cuenta lo que ya tienes: ${mon(L)}. Quedan ${miles(porJuntar)} por juntar.` : `Con ${mon(L)} ya cumpliste esa meta.`;
 }
@@ -278,7 +357,7 @@ form.addEventListener('submit', e => {
   // Cambiar la meta o el reto conserva los depósitos: el reto nuevo parte hoy
   s = { inicio: ahora, depositos: [], ...s, N,
     reto: { ...reto, desde: primera || cambia ? ahora : desde() },
-    alcancia: { diametro: +form.diametro.value, alto: +form.alto.value, f: +form.f.value } };
+    alcancia: leerAlcancia() };
   guardar(); ir('alcancia');
   if (primera) navigator.storage?.persist?.(); else avisar('Cambios guardados', antes);
 });

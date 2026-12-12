@@ -58,7 +58,10 @@ export const volumenCilindro = (diametro, alto) => Math.PI * (diametro / 2) ** 2
 export const V_MONEDA = volumenCilindro(2.6, 0.16); // ≈ 0,849 cm³
 export const ALCANCIA = { diametro: 8, alto: 8, f: 0.6 }; // f: factor de llenado (supuesto), por los huecos entre monedas
 // Hacia abajo: una moneda que no cabe entera no cabe.
-export const capacidad = (diametro, alto, f = ALCANCIA.f) => Math.floor(f * volumenCilindro(diametro, alto) / V_MONEDA);
+export const monedasEnVolumen = (V, f = ALCANCIA.f) => Math.floor(f * V / V_MONEDA);
+export const capacidad = (diametro, alto, f = ALCANCIA.f) => monedasEnVolumen(volumenCilindro(diametro, alto), f);
+// V de la alcancía en cm³: el que anotó la persona o, si no hay, el del cilindro.
+export const volumenAlcancia = ({ diametro, alto, volumen }) => volumen ?? volumenCilindro(diametro, alto);
 
 // ── Fechas → días y semanas desde que partió la alcancía ──
 const medianoche = f => { const d = new Date(f); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -110,6 +113,21 @@ export function proyeccion(puntos, N) {
   const r = { ...ajuste, ritmoSemanal: ajuste.m * 7 };
   if (puntos.length === 2) return { estado: 'preliminar', ...r };
   return { estado: 'estimada', ...r, xMeta: (N - ajuste.b) / ajuste.m, diaMeta: Math.ceil((N - ajuste.b) / ajuste.m) };
+}
+
+// Distancias a la recta: dᵢ = yᵢ − (m·xᵢ + b), la mayor en valor absoluto y R² = 1 − Σdᵢ² / Σ(yᵢ − ȳ)².
+export function dispersion(puntos, { m, b }) {
+  const d = puntos.map(([x, y]) => y - (m * x + b));
+  const media = suma(puntos.map(p => p[1])) / puntos.length;
+  const total = suma(puntos.map(([, y]) => (y - media) ** 2));
+  return { d, max: Math.max(...d.map(Math.abs)), r2: 1 - suma(d.map(x => x * x)) / total };
+}
+
+// Qué tan firme es la fecha. R_ESTABLE queda bajo el R² de un reto cumplido exacto, que también sube en curva (0,9375 o más).
+export const R_ESTABLE = 0.9;
+export function fiabilidad(puntos, r2) {
+  if (puntos.length < 4 || puntos.at(-1)[0] - puntos[0][0] < 7) return 'pocos';
+  return r2 >= R_ESTABLE ? 'estable' : 'irregular';
 }
 
 // Datos de ejemplo (demo y capturas): meta $100.000, reto escalera y 13 depósitos [día, monedas] en 8 semanas.

@@ -99,3 +99,31 @@ assert.equal(c.separarDepositos(depE, ini.toISOString()).base, 0); // sin cambio
 
 // Depósito anotado con fecha anterior: queda en su día aunque se agregue al final
 assert.deepEqual(c.puntosDiarios([...deps, { fecha: new Date(2026, 10, 3, 23, 59).toISOString(), n: 4 }], inicio), [[0, 3], [2, 7], [8, 10]]);
+
+// Distancias a la recta de (7, 4), (14, 7), (21, 13): recta en 3,5; 8 y 12,5 → d = (0,5; −1; 0,5); R² = 1 − 1,5 / 42
+const recta = [[7, 4], [14, 7], [21, 13]], dis = c.dispersion(recta, c.minimosCuadrados(recta));
+[0.5, -1, 0.5].forEach((x, i) => cerca(dis.d[i], x));
+cerca(dis.max, 1);
+cerca(dis.r2, 1 - 1.5 / 42);
+
+// Qué tan firme es la fecha: pocos puntos, pocos días, pareja, con todo en un solo depósito, y el ejemplo
+const firme = pts => c.fiabilidad(pts, c.dispersion(pts, c.minimosCuadrados(pts)).r2);
+assert.equal(firme(recta), 'pocos');
+assert.equal(firme([[0, 2], [1, 3], [2, 5]]), 'pocos'); // tres días seguidos
+assert.equal(firme([[0, 1], [2, 2], [4, 3], [6, 4]]), 'pocos'); // 4 puntos en 6 días
+assert.equal(firme([[0, 1], [2, 2], [4, 3], [7, 4]]), 'estable'); // 4 puntos en 7 días
+assert.equal(firme([[0, 1], [7, 2], [14, 3], [21, 4], [28, 5], [35, 35]]), 'irregular');
+assert.equal(firme(ptsE), 'estable');
+// Quien cumple exacto un reto nunca sale irregular, aunque su acumulado suba en curva
+for (const r of [c.retoParejo(200, 4), c.retoEscalera(20000), c.retoConPlazo(20000, 104, 1), c.retoConPlazo(200, 10, 2)]) {
+  assert.equal(firme(c.acumulados(r).map((y, i) => [7 * i, y])), 'estable');
+}
+
+// Alcancía por volumen: 1.000 cm³ con f = 0,6 → 706 monedas; sin volumen vale el cilindro
+assert.equal(c.volumenAlcancia({ diametro: 8, alto: 8, volumen: 1000 }), 1000);
+assert.equal(c.monedasEnVolumen(1000, 0.6), 706);
+assert.equal(c.monedasEnVolumen(c.volumenAlcancia(c.ALCANCIA), 0.6), 284);
+
+// Ejemplo del seguimiento de la Etapa 2: a = (2, 6, 10), d = (3, 5, 12)
+assert.deepEqual(c.resta([3, 5, 12], [2, 6, 10]), [1, -1, 2]);
+assert.deepEqual(c.resta(c.acumulados([3, 5, 12]), c.acumulados([2, 6, 10])), [1, 0, 2]);
