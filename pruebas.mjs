@@ -81,3 +81,21 @@ assert.equal(c.capacidad(10, 40 / Math.PI), 706);
 const { diametro, alto, f } = c.ALCANCIA;
 assert.equal(c.capacidad(diametro, alto, f), 284);
 assert.equal(c.proyeccion(ptsE, 284).diaMeta, 390);
+
+// Estado del reto escalera (1, 3, 6): adelante, al día, falta solo lo de esta semana, atrás
+assert.equal(c.estadoReto([0, 4], [1, 3], 1), 'adelante');
+assert.equal(c.estadoReto([1, 3], [1, 3], 1), 'al-dia');
+assert.equal(c.estadoReto([1, 1], [1, 3], 1), 'semana');
+assert.equal(c.estadoReto([0], [1], 0), 'semana'); // recién configurada: nadie parte atrasado
+assert.equal(c.estadoReto([0, 0], [1, 3], 1), 'atras');
+
+// Reto cambiado en la semana 8 del ejemplo: 38 monedas de base, faltan 162 y lo nuevo cuenta desde ese momento
+const nuevo = { fecha: new Date(Date.now() + 1000).toISOString(), n: 5 };
+const corte = c.separarDepositos([...depE, nuevo], new Date().toISOString());
+assert.equal(corte.base, 38);
+assert.deepEqual(corte.delReto, [nuevo]);
+assert.ok(c.suma(c.reto({ tipo: 'plazo', n: 10, a1: 1 }, E.N - corte.base)) >= 162);
+assert.equal(c.separarDepositos(depE, ini.toISOString()).base, 0); // sin cambio de reto no hay base
+
+// Depósito anotado con fecha anterior: queda en su día aunque se agregue al final
+assert.deepEqual(c.puntosDiarios([...deps, { fecha: new Date(2026, 10, 3, 23, 59).toISOString(), n: 4 }], inicio), [[0, 3], [2, 7], [8, 10]]);

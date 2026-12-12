@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- index.html: una sola página con 4 tarjetas. app.js las llena; el formulario de Configurar ya viene escrito. -->
+<!-- index.html: 4 pestañas. Alcancía y Ajustes vienen escritas y app.js solo cambia sus valores; Reto y Proyección las dibuja app.js. -->
 <html lang="es-CL">
 <head>
   <meta charset="utf-8">
@@ -13,58 +13,147 @@
   <link rel="stylesheet" href="estilos.css">
   <script type="module" src="app.js"></script>
 </head>
-<body>
+<body class="nuevo">
+  <!-- Íconos de línea, dibujados aquí para que funcionen sin conexión -->
+  <svg hidden>
+    <symbol id="i-alcancia" viewBox="0 0 24 24"><path d="M4 12c0-4 3.500-6 8-6 1.500 0 2.500.2 3.500.6L18 5v3c1 .8 1.600 1.700 2 2.500h1.500V14H20c-.6 1-1.300 1.700-2 2.200V19h-3v-1.500H10V19H7v-2.300C5 15.600 4 14 4 12zM10 9h3.500"/></symbol>
+    <symbol id="i-reto" viewBox="0 0 24 24"><path d="M4 20v-4h4v-4h4V8h4V4h4v16z"/></symbol>
+    <symbol id="i-proyeccion" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-4 3 3 6-6"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h2M10 12h10M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+    <symbol id="i-bien" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    <symbol id="i-sube" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+    <symbol id="i-baja" viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M15 17h6v-6"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  </svg>
+
   <header class="barra">
     <span class="logo" aria-hidden="true">$500</span>
     <h1>Moneda a Moneda</h1>
   </header>
 
   <main>
-    <section class="tarjeta" id="alcancia" aria-label="Tu alcancía"></section>
-    <section class="tarjeta" id="reto" aria-label="Tu reto"></section>
-    <section class="tarjeta" id="proyeccion" aria-label="Proyección"></section>
+    <p class="franja" id="franja" hidden>Son datos de ejemplo
+      <button type="button" class="enlace" data-accion="salir-ejemplo">Empezar con mi meta</button></p>
 
-    <form class="tarjeta" id="configurar">
-      <h2>Configurar</h2>
-      <p class="chico solo-nuevo">Junta monedas de $500 con un reto semanal y mira cuándo llegas a tu meta.</p>
-      <label>¿Cuánto quieres juntar? ($)
-        <input type="number" name="pesos" inputmode="numeric" min="500" max="10000000" step="1" required value="100000">
-      </label>
-      <output class="chico" name="equivale"></output>
-      <fieldset class="opciones">
-        <legend>Reto</legend>
-        <label><input type="radio" name="tipo" value="parejo">Parejo: las mismas monedas cada semana</label>
-        <label><input type="radio" name="tipo" value="escalera" checked>Escalera: 1, 2, 3… una más cada semana</label>
-        <label><input type="radio" name="tipo" value="plazo">Con plazo: llegar en un número de semanas</label>
-      </fieldset>
-      <div class="campos">
-        <label class="si-parejo">Monedas por semana<input type="number" name="m" min="1" max="1000" step="1" value="4"></label>
-        <label class="si-plazo">Semanas<input type="number" name="n" min="2" max="104" step="1" value="10"></label>
-        <label class="si-plazo">Parto con<input type="number" name="a1" min="1" max="1000" step="1" value="1"></label>
-      </div>
-      <fieldset class="medidas">
-        <legend>Tu alcancía (cilindro)</legend>
-        <div class="campos">
-          <label>Diámetro (cm)<input type="number" name="diametro" inputmode="decimal" min="3" max="100" step="0.1" required value="8"></label>
-          <label>Alto (cm)<input type="number" name="alto" inputmode="decimal" min="1" max="100" step="0.1" required value="8"></label>
-          <label>Llenado (f)<input type="number" name="f" inputmode="decimal" min="0.1" max="1" step="0.01" required value="0.6"></label>
+    <section id="alcancia">
+      <h2 class="oculto">Tu alcancía</h2>
+      <div class="heroe">
+        <div>
+          <p class="grande" id="total"></p>
+          <p id="avance"></p>
+          <progress id="barra" aria-label="Avance hacia la meta"></progress>
         </div>
-        <p class="chico">Medidas por dentro. El factor de llenado f descuenta los huecos entre monedas: si no lo has medido, deja 0,6.</p>
-      </fieldset>
-      <button class="btn principal">Guardar</button>
-      <button type="button" class="enlace solo-nuevo" data-accion="ejemplo">Probar con datos de ejemplo</button>
-    </form>
+        <div>
+          <p id="semana"></p>
+          <div class="monedas" id="monedas" aria-hidden="true"></div>
+        </div>
+        <div class="echar">
+          <svg class="chanchito" id="chanchito" viewBox="0 -2 136 100" role="img">
+            <clipPath id="ranura"><rect x="40" y="-24" width="60" height="49"/></clipPath>
+            <clipPath id="cuerpo"><path id="silueta" d="M22 54C22 30 42 18 68 18C76 18 83 19 90 22L104 12L105 31C111 36 115 42 117 48L128 50V68L116 71C112 78 107 83 101 86V96H87V91C81 92 74 92 68 92C63 92 58 92 53 91V96H39V85C28 78 22 67 22 54Z"/></clipPath>
+            <use class="vacio" href="#silueta"/>
+            <g clip-path="url(#cuerpo)"><rect class="lleno" id="nivel" width="136" height="100"/></g>
+            <g class="borde"><use href="#silueta"/><path d="M22 52C12 52 10 42 17 40M56 26H82"/></g>
+            <circle class="ojo" cx="102" cy="46" r="3"/>
+            <g clip-path="url(#ranura)"><g class="cae" id="cae"><circle cx="69" cy="-12" r="10"/><circle class="centro" cx="69" cy="-12" r="6"/></g></g>
+          </svg>
+          <button type="button" class="mas-uno" data-accion="mas1">+1<small>moneda</small></button>
+        </div>
+        <p class="chico" id="caben"></p>
+        <button type="button" class="btn" data-accion="varias">Varias o de otro día</button>
+      </div>
+
+      <p class="estado" id="estado"></p>
+
+      <div class="tarjeta">
+        <h3>Tus depósitos</h3>
+        <ul class="lista" id="ultimos"></ul>
+        <details id="historial"><summary id="historial-titulo"></summary><ul class="lista" id="todos"></ul></details>
+      </div>
+
+      <div class="tarjeta cuentas">
+        <details><summary>¿Cómo se calcula?</summary><div id="cuenta-seguimiento"></div></details>
+        <details><summary>¿Cuántas monedas caben?</summary><div id="cuenta-alcancia"></div></details>
+      </div>
+    </section>
+
+    <section id="reto"></section>
+    <section id="proyeccion"></section>
+
+    <section id="ajustes">
+      <form class="tarjeta" id="configurar">
+        <div class="solo-nuevo intro">
+          <h2>Dale una meta a tu alcancía</h2>
+          <p>Anota cada moneda de $500 que eches. La app te dice cuántas te tocan cada semana y cuándo llegas.</p>
+        </div>
+        <h2 class="solo-usado">Ajustes</h2>
+        <label>¿Cuánto quieres juntar? ($)
+          <input type="number" name="pesos" inputmode="numeric" min="500" max="10000000" step="1" required value="100000">
+        </label>
+        <output class="chico" name="equivale"></output>
+        <fieldset class="opciones">
+          <legend>¿Con qué reto?</legend>
+          <label><input type="radio" name="tipo" value="parejo"><span><b>Parejo</b><output name="ver-parejo"></output></span></label>
+          <label class="campos si-parejo">Monedas por semana<input type="number" name="m" inputmode="numeric" min="1" max="1000" step="1" value="4"></label>
+          <label><input type="radio" name="tipo" value="escalera" checked><span><b>Escalera</b><output name="ver-escalera"></output></span></label>
+          <label><input type="radio" name="tipo" value="plazo"><span><b>Con plazo</b><output name="ver-plazo"></output></span></label>
+          <div class="campos si-plazo">
+            <label>Semanas<input type="number" name="n" inputmode="numeric" min="2" max="104" step="1" value="10"></label>
+            <label>Parto con<input type="number" name="a1" inputmode="numeric" min="1" max="1000" step="1" value="1"></label>
+          </div>
+        </fieldset>
+        <details class="medidas">
+          <summary><span>Tu alcancía<output name="caben"></output></span></summary>
+          <p class="chico">Mídela por dentro, como un cilindro.</p>
+          <div class="campos">
+            <label>Diámetro (cm)<input type="number" name="diametro" inputmode="decimal" min="3" max="100" step="0.1" required value="8"></label>
+            <label>Alto (cm)<input type="number" name="alto" inputmode="decimal" min="1" max="100" step="0.1" required value="8"></label>
+          </div>
+          <details>
+            <summary>Ajuste fino</summary>
+            <label>Factor de llenado (f)<input type="number" name="f" inputmode="decimal" min="0.1" max="1" step="0.01" required value="0.6"></label>
+            <p class="chico">Parte del espacio que ocupan las monedas; el resto son huecos. Si no lo has medido, deja 0,6.</p>
+          </details>
+        </details>
+        <output class="estado" name="cambio" hidden></output>
+        <button class="btn principal"><span class="solo-nuevo">Empezar</span><span class="solo-usado">Guardar cambios</span></button>
+        <button type="button" class="enlace solo-nuevo" data-accion="ejemplo">Probar con datos de ejemplo</button>
+      </form>
+
+      <div class="tarjeta cuentas">
+        <details class="instalar">
+          <summary>Instalar la app</summary>
+          <button type="button" class="btn" id="instalar" data-accion="instalar" hidden>Instalar ahora</button>
+          <p><b>iPhone:</b> en Safari, toca Compartir y luego “Agregar a inicio”.</p>
+          <p><b>Android:</b> en Chrome, abre el menú ⋮ y elige “Instalar app”.</p>
+          <p>Instálala antes de empezar a anotar. En iPhone, la app instalada no comparte los datos con Safari, y Safari puede borrar los de una página sin instalar si pasas una semana sin abrirla. Instalada funciona sin conexión.</p>
+        </details>
+        <p class="privado"><svg class="ic" aria-hidden="true"><use href="#i-candado"/></svg>Tus datos no salen de este teléfono: no hay cuentas ni servidor.</p>
+      </div>
+      <button type="button" class="btn peligro solo-usado" data-accion="borrar-todo">Borrar todos los datos</button>
+    </section>
   </main>
 
-  <footer>
-    <p>🔒 Tus datos no salen de este teléfono: no hay cuentas ni servidor.</p>
-    <details>
-      <summary>Instalar la app</summary>
-      <p><b>iPhone:</b> en Safari, toca Compartir y luego “Agregar a inicio”.</p>
-      <p><b>Android:</b> en Chrome, abre el menú ⋮ y elige “Instalar app”.</p>
-      <p>Instálala antes de empezar a anotar: en iPhone, la app instalada no comparte los datos con Safari. Instalada funciona sin conexión.</p>
-    </details>
-    <button type="button" class="btn peligro" data-accion="borrar-todo">Borrar todos los datos</button>
-  </footer>
+  <nav class="pestanas" aria-label="Secciones">
+    <a href="#alcancia"><svg class="ic" aria-hidden="true"><use href="#i-alcancia"/></svg>Alcancía</a>
+    <a href="#reto"><svg class="ic" aria-hidden="true"><use href="#i-reto"/></svg>Reto</a>
+    <a href="#proyeccion"><svg class="ic" aria-hidden="true"><use href="#i-proyeccion"/></svg>Proyección</a>
+    <a href="#ajustes"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</a>
+  </nav>
+
+  <dialog id="hoja" aria-labelledby="hoja-titulo">
+    <form method="dialog" id="varias">
+      <h2 id="hoja-titulo">Anotar monedas</h2>
+      <label>¿Cuántas monedas?<input type="number" name="n" inputmode="numeric" min="1" max="1000" step="1" required value="3"></label>
+      <label>¿Qué día las echaste?<input type="date" name="dia" required></label>
+      <button class="btn principal">Agregar</button>
+      <button class="enlace" value="cancelar" formnovalidate>Cancelar</button>
+    </form>
+  </dialog>
+
+  <div class="aviso" id="aviso"><span id="aviso-texto" role="status"></span><button type="button" data-accion="deshacer">Deshacer</button></div>
 </body>
 </html>

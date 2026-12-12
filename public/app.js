@@ -1,143 +1,166 @@
-// app.js: estado en localStorage, pintar las tarjetas y responder a los botones. La matemática está en calculos.js.
+// app.js: estado en localStorage, pestañas, dibujo y botones. La matemática está en calculos.js.
 import * as c from './calculos.js';
 
 const CLAVE = 'moneda-a-moneda';
+const PESTANAS = ['alcancia', 'reto', 'proyeccion', 'ajustes'];
 const NOMBRES = { parejo: 'Parejo', escalera: 'Escalera', plazo: 'Con plazo' };
 const $ = sel => document.querySelector(sel);
 const form = $('#configurar');
 
-// Estado: { N, reto: {tipo, m, n, a1}, alcancia: {diametro, alto, f}, inicio, depositos: [{fecha, n}] }
+// Estado: { N, reto: {tipo, m, n, a1, desde}, alcancia: {diametro, alto, f}, inicio, depositos: [{fecha, n}], ejemplo }
 let s = cargar();
 function cargar() {
   try { return JSON.parse(localStorage.getItem(CLAVE)) ?? {}; } catch { return {}; }
 }
-const guardar = () => { localStorage.setItem(CLAVE, JSON.stringify(s)); pintar(); };
+const guardar = () => { localStorage.setItem(CLAVE, JSON.stringify(s)); llenarFormulario(); pintar(); };
 
 // Formato chileno: 100.000, “3 monedas”, 0,643
 const miles = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const pesos = n => '$' + miles(n);
 const mon = n => `${miles(n)} moneda${n === 1 ? '' : 's'}`;
+const sem = n => `${miles(n)} semana${n === 1 ? '' : 's'}`;
 const dec = (x, d = 1) => String(Number(x.toFixed(d))).replace('.', ',').replace('-', '−');
-const fecha = f => new Date(f).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' });
-const fechaLarga = f => new Date(f).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
-const sumaTexto = v => (v.length <= 6 ? v.join(' + ') : `${v.slice(0, 3).join(' + ')} + … + ${v.at(-1)}`);
+const fecha = (f, forma = { day: 'numeric', month: 'long' }) => new Date(f).toLocaleDateString('es-CL', forma);
+const fechaLarga = f => fecha(f, { day: 'numeric', month: 'long', year: 'numeric' });
+const fechaCorta = f => fecha(f, { day: 'numeric', month: 'short', year: 'numeric' });
+const isoDia = f => { const d = new Date(f); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
+const sumaTexto = v => (v.length <= 6 ? v.map(miles).join(' + ') : `${v.slice(0, 3).map(miles).join(' + ')} + … + ${miles(v.at(-1))}`);
+const icono = id => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const cuenta = lineas => `<div class="cuenta">${lineas.map(l => `<p>${l}</p>`).join('')}</div>`;
-const comoSeCalcula = (id, html, titulo = '¿Cómo se calcula?') => `<details id="${id}"><summary>${titulo}</summary>${html}</details>`;
+const comoSeCalcula = (id, html) => `<div class="tarjeta cuentas"><details id="${id}"><summary>¿Cómo se calcula?</summary><div>${html}</div></details></div>`;
 
 // Datos derivados del estado
 const llevo = () => c.suma(s.depositos.map(d => d.n));
 const alcancia = () => s.alcancia ?? c.ALCANCIA; // los datos guardados por versiones viejas no la traen
-const cabenMonedas = () => { const { diametro, alto, f } = alcancia(); return c.capacidad(diametro, alto, f); };
-function retoActual() {
-  const r = s.reto;
-  if (r.tipo === 'parejo') return c.retoParejo(s.N, r.m);
-  if (r.tipo === 'plazo') return c.retoConPlazo(s.N, r.n, r.a1);
-  return c.retoEscalera(s.N);
-}
+const caben = ({ diametro, alto, f }) => c.capacidad(diametro, alto, f);
+const desde = () => s.reto.desde ?? s.inicio; // cuándo partió el reto actual
+const base = () => c.separarDepositos(s.depositos, desde()).base; // monedas que ya estaban cuando partió
+const retoActual = () => c.reto(s.reto, Math.max(1, s.N - base()));
 // Vectores d y a hasta la semana actual k (k = 0 es la semana 1), con sus acumulados D y A
 function seguimiento() {
   const reto = retoActual();
-  const k = Math.floor(c.diaDesde(s.inicio, new Date()) / 7);
+  const k = Math.floor(c.diaDesde(desde(), new Date()) / 7);
   const semanas = Math.max(reto.length, k + 1);
   const a = reto.concat(Array(semanas - reto.length).fill(0));
-  const d = c.vectorSemanal(s.depositos, s.inicio, semanas);
+  const d = c.vectorSemanal(c.separarDepositos(s.depositos, desde()).delReto, desde(), semanas);
   const D = c.acumulados(d), A = c.acumulados(a);
-  return { d, a, D, A, k, dif: D[k] - A[k] };
+  return { d, a, D, A, k, n: reto.length, dif: D[k] - A[k] };
 }
 
-// Tarjeta Alcancía: total, avance, si va al día, botones y últimos depósitos
+// ── Pestaña Alcancía: los elementos ya están en index.html, aquí solo cambian sus valores ──
 function pintarAlcancia() {
-  const N = s.N, L = llevo(), g = seguimiento(), k = g.k, C = cabenMonedas();
-  const pct = Math.min(100, Math.floor(L / N * 100));
-  const [cls, txt] = L >= N ? ['bien', '✓ ¡Llegaste a tu meta!']
-    : g.dif > 0 ? ['bien', `↗ Vas ${mon(g.dif)} adelante del reto`]
-    : g.dif < 0 ? ['mal', `↘ Vas ${mon(-g.dif)} atrás del reto`]
-    : ['bien', '✓ Vas al día con el reto'];
-  const ultimos = s.depositos.map((d, i) => [d, i]).slice(-5).reverse();
-  return `
-    <h2>Tu alcancía</h2>
-    <p class="grande">${pesos(c.aPesos(L))}</p>
-    <p><b>${miles(L)}</b> de ${mon(N)} (${pesos(c.aPesos(N))}) · ${pct} %</p>
-    <progress max="${N}" value="${Math.min(L, N)}" aria-label="Avance hacia la meta"></progress>
-    <p class="estado ${cls}">${txt}</p>
-    ${chanchito(L, C)}
-    ${C < N ? `<p class="estado mal">Tu meta no cabe en esta alcancía: tendrás que vaciarla antes de llegar.</p>` : ''}
-    ${comoSeCalcula('info-seguimiento', `
-      <p>Cada semana el reto pide aₖ monedas y tú echas dₖ. La resta d − a muestra cada semana; para el total se suman las dos hasta esta semana (la ${k + 1}) y se restan.</p>
-      ${cuenta([
-        `d − a = (${c.resta(g.d, g.a).slice(0, k + 1).map(x => dec(x, 0)).join(', ')})`,
-        `Tú: D = ${sumaTexto(g.d.slice(0, k + 1))} = ${g.D[k]}`,
-        `Reto: A = ${sumaTexto(g.a.slice(0, k + 1))} = ${g.A[k]}`,
-        `<b>D − A = ${g.D[k]} − ${g.A[k]} = ${dec(g.dif, 0)}</b>`,
-      ])}
-      <p class="chico">Positivo: vas adelante. Negativo: vas atrás.</p>`)}
-    ${comoSeCalcula('info-alcancia', cuentaCilindro(C), '¿Cuántas monedas caben?')}
-    <div class="botones">
-      <button class="mas-uno" data-accion="mas1">+1<small>moneda</small></button>
-      <label class="mas-n">Varias<input type="number" id="varias" min="1" max="1000" step="1" value="3" inputmode="numeric"></label>
-      <button class="btn" data-accion="varias">Agregar</button>
-    </div>
-    <ul class="lista">${ultimos.map(([d, i]) => `
-      <li><span>+${mon(d.n)} · ${fecha(d.fecha)}</span>
-        <button class="btn-icono" data-accion="borrar" data-i="${i}" aria-label="Borrar depósito">×</button></li>`).join('')
-      || '<li class="chico">Aún no echas monedas. Toca +1 cuando eches la primera.</li>'}</ul>`;
-}
+  const N = s.N, L = llevo(), g = seguimiento(), k = g.k, C = caben(alcancia()), listo = L >= N;
+  const lleno = Math.min(1, C ? L / C : 1), pct = dec(lleno * 100, 0);
+  $('#total').textContent = pesos(c.aPesos(L));
+  $('#avance').innerHTML = `<b>${miles(L)}</b> de ${mon(N)} (${pesos(c.aPesos(N))}) · ${Math.min(100, Math.floor(L / N * 100))}\u00a0%`;
+  $('#barra').max = N; $('#barra').value = Math.min(L, N);
 
-// Chanchito SVG: se llena desde abajo según lo físico (llevo / capacidad), no según la meta
-function chanchito(L, C) {
-  const lleno = Math.min(1, C ? L / C : 1), nivel = 92 - 74 * lleno; // la guata va de y = 92 (vacía) a y = 18 (llena)
-  const cuerpo = '<path d="M22 54C22 30 42 18 68 18C76 18 83 19 90 22L104 12L105 31C111 36 115 42 117 48L128 50V68L116 71C112 78 107 83 101 86V96H87V91C81 92 74 92 68 92C63 92 58 92 53 91V96H39V85C28 78 22 67 22 54Z"/>';
-  return `<div class="chanchito">
-    <svg viewBox="0 0 136 104" role="img" aria-label="Alcancía llena al ${dec(lleno * 100, 0)} %">
-      <clipPath id="cuerpo">${cuerpo}</clipPath>
-      <g class="vacio">${cuerpo}</g>
-      <rect class="lleno" x="0" width="136" y="${nivel}" height="${L ? 96 - nivel : 0}" clip-path="url(#cuerpo)"/>
-      <g class="borde">${cuerpo}<path d="M22 52C12 52 10 42 17 40M58 26H80"/></g>
-      <circle class="ojo" cx="102" cy="46" r="3"/>
-    </svg>
-    <p>En tu alcancía caben <b>${mon(C)}</b> (${pesos(c.aPesos(C))}). Va llena al <b>${dec(lleno * 100, 0)} %</b>.</p>
-  </div>`;
+  // Lo que toca esta semana: aₖ, y lo que ya se echó: dₖ
+  const toca = g.a[k], van = g.d[k];
+  $('#semana').innerHTML = listo ? 'Ya puedes abrir tu alcancía.'
+    : k >= g.n ? `El reto ya terminó. Te faltan <b>${mon(N - L)}</b> para tu meta.`
+    : van >= toca ? `Semana lista: te tocaba${toca === 1 ? '' : 'n'} <b>${miles(toca)}</b> y llevas <b>${miles(van)}</b>.`
+    : `Esta semana te toca${toca === 1 ? '' : 'n'} <b>${miles(toca)}</b> y llevas <b>${miles(van)}</b>.`;
+  $('#monedas').innerHTML = listo || k >= g.n || toca > 20 ? '' : Array.from({ length: toca }, (_, i) => `<i${i < van ? ' class="echada"' : ''}></i>`).join('');
+
+  // Chanchito: se llena desde abajo según lo físico (llevo / capacidad), no según la meta. La guata va de y = 92 a y = 18
+  $('#nivel').style.transform = `translateY(${L ? 92 - 74 * lleno : 100}px)`;
+  $('#chanchito').setAttribute('aria-label', `Alcancía llena al ${pct} %`);
+  $('#caben').innerHTML = `Caben <b>${mon(C)}</b> y va llena al <b>${pct}\u00a0%</b>.${C < N ? ' Tu meta no cabe: tendrás que vaciarla antes de llegar.' : ''}`;
+
+  const [cls, ico, txt] = listo ? ['bien', 'bien', `¡Llegaste a tu meta! <a href="#ajustes">Poner una meta nueva</a>`] : {
+    adelante: ['bien', 'sube', `Vas ${mon(g.dif)} adelante del reto`],
+    'al-dia': ['bien', 'bien', 'Vas al día con el reto'],
+    semana: ['', 'reloj', `Te falta${g.dif === -1 ? '' : 'n'} ${mon(-g.dif)} para ponerte al día. Tienes hasta el ${fecha(c.fechaDelDia(desde(), k * 7 + 6))}.`],
+    atras: ['mal', 'baja', `Vas ${mon(-g.dif)} atrás del reto`],
+  }[c.estadoReto(g.D, g.A, k)];
+  $('#estado').className = `estado ${cls}`;
+  $('#estado').innerHTML = icono(ico) + `<span>${txt}</span>`;
+
+  const filas = s.depositos.map((d, i) => `<li><span>${mon(d.n)} · ${fecha(d.fecha)}</span>
+    <button type="button" class="btn-icono" data-accion="borrar" data-i="${i}" aria-label="Borrar ${mon(d.n)} del ${fecha(d.fecha)}">${icono('cerrar')}</button></li>`).reverse();
+  $('#ultimos').innerHTML = filas.slice(0, 3).join('') || '<li class="chico">Aún no echas monedas. Toca +1 cuando eches la primera.</li>';
+  $('#historial').hidden = filas.length <= 3;
+  $('#historial-titulo').textContent = `Ver ${miles(filas.length - 3)} más`;
+  $('#todos').innerHTML = filas.slice(3).join('');
+
+  $('#cuenta-seguimiento').innerHTML = `
+    <p>Cada semana el reto pide aₖ monedas y tú echas dₖ. La resta d − a muestra cada semana; para el total se suman las dos hasta esta semana (la ${k + 1}) y se restan.</p>
+    ${cuenta([
+      `d − a = (${c.resta(g.d, g.a).slice(0, k + 1).map(x => dec(x, 0)).join(', ')})`,
+      `Tú: D = ${sumaTexto(g.d.slice(0, k + 1))} = ${miles(g.D[k])}`,
+      `Reto: A = ${sumaTexto(g.a.slice(0, k + 1))} = ${miles(g.A[k])}`,
+      `<b>D − A = ${miles(g.D[k])} − ${miles(g.A[k])} = ${dec(g.dif, 0)}</b>`,
+    ])}
+    <p class="chico">Positivo: vas adelante. Negativo: te faltan monedas.</p>`;
+  $('#cuenta-alcancia').innerHTML = cuentaCilindro(C);
 }
 
 function cuentaCilindro(C) {
   const { diametro, alto, f } = alcancia(), V = c.volumenCilindro(diametro, alto);
   return `
-      <p>La moneda y la alcancía son cilindros: V = π·r²·h. El factor f descuenta los huecos entre monedas; 0,6 es un supuesto que puedes cambiar en Configurar.</p>
-      ${cuenta([
-        `V moneda = π·1,3²·0,16 ≈ ${dec(c.V_MONEDA, 3)} cm³`,
-        `V alcancía = π·${dec(diametro / 2, 2)}²·${dec(alto, 2)} ≈ ${dec(V)} cm³`,
-        `<b>C = ⌊f · V alcancía / V moneda⌋ = ⌊${dec(f, 2)}·${dec(V)} / ${dec(c.V_MONEDA, 3)}⌋ = ${miles(C)}</b>`,
-      ])}`;
+    <p>La moneda y la alcancía son cilindros: V = π·r²·h. El factor f descuenta los huecos entre monedas; 0,6 es un supuesto que puedes cambiar en Ajustes.</p>
+    ${cuenta([
+      `V moneda = π·1,3²·0,16 ≈ ${dec(c.V_MONEDA, 3)} cm³`,
+      `V alcancía = π·${dec(diametro / 2, 2)}²·${dec(alto, 2)} ≈ ${dec(V)} cm³`,
+      `<b>C = ⌊f · V alcancía / V moneda⌋ = ⌊${dec(f, 2)}·${dec(V)} / ${dec(c.V_MONEDA, 3)}⌋ = ${mon(C)} (${pesos(c.aPesos(C))})</b>`,
+    ])}`;
 }
 
-// Tarjeta Reto: la sucesión, cuántas semanas, el total y la semana más cara
+// ── Pestaña Reto: la sucesión dibujada, cuántas semanas, el total y la semana más cara ──
 function pintarReto() {
-  const r = s.reto, N = s.N, a = retoActual(), n = a.length, total = c.suma(a);
-  let lineas;
-  if (r.tipo === 'parejo') lineas = [
+  const r = s.reto, B = base(), N = Math.max(1, s.N - B), g = seguimiento(), a = g.a.slice(0, g.n), n = g.n, total = c.suma(a);
+  const lineas = B ? [`N = ${miles(s.N)} − ${miles(B)} que ya tenías = ${miles(N)}`] : [];
+  if (r.tipo === 'parejo') lineas.push(
     `S(t) = 500·m·t = ${miles(c.aPesos(r.m))}·t`,
     `t = M / (500·m) = ${miles(c.aPesos(N))} / ${miles(c.aPesos(r.m))} ≈ ${dec(N / r.m, 2)}`,
-    `En monedas: t = N ÷ m = ${N} ÷ ${r.m} ≈ ${dec(N / r.m, 2)} → ${n} semanas`];
-  else if (r.tipo === 'escalera') lineas = [
-    `1 + 2 + … + n = n(n + 1) / 2 ≥ ${N}  →  n² + n − ${2 * N} = 0`,
-    `n = (−1 + √(1 + 8·${N})) / 2 ≈ ${dec((-1 + Math.sqrt(1 + 8 * N)) / 2, 2)} → ${n} semanas`];
-  else lineas = [
+    `En monedas: t = N ÷ m = ${miles(N)} ÷ ${miles(r.m)} ≈ ${dec(N / r.m, 2)} → ${sem(n)}`);
+  else if (r.tipo === 'escalera') lineas.push(
+    `1 + 2 + … + n = n(n + 1) / 2 ≥ ${miles(N)}  →  n² + n − ${miles(2 * N)} = 0`,
+    `n = (−1 + √(1 + 8·${miles(N)})) / 2 ≈ ${dec((-1 + Math.sqrt(1 + 8 * N)) / 2, 2)} → ${sem(n)}`);
+  else lineas.push(
     `Sₙ = n/2 · (2a₁ + (n − 1)·d) = N`,
-    `d = (2·${N}/${r.n} − 2·${r.a1}) / ${r.n - 1} ≈ ${dec(c.aumentoConPlazo(N, r.n, r.a1), 2)} → d′ = ⌈d⌉ = ${(a[1] ?? a[0]) - a[0]}`];
+    `d = (2·${miles(N)}/${r.n} − 2·${r.a1}) / ${r.n - 1} ≈ ${dec(c.aumentoConPlazo(N, r.n, r.a1), 2)} → d′ = ⌈d⌉ = ${(a[1] ?? a[0]) - a[0]}`);
   return `
-    <h2>Reto ${NOMBRES[r.tipo]}</h2>
-    <p>${sumaTexto(a)}</p>
-    <p class="chico">${n} semanas · total ${mon(total)} (${pesos(c.aPesos(total))}) · semana más cara: ${mon(Math.max(...a))}</p>
-    ${total > N ? `<p class="chico">Son ${mon(total - N)} más que tu meta.</p>` : ''}
+    <div class="tarjeta">
+      <h2>Reto ${NOMBRES[r.tipo].toLowerCase()}</h2>
+      <p>${sem(n)} para juntar <b>${mon(total)}</b> (${pesos(c.aPesos(total))}). La semana más cara pide ${mon(a.reduce((x, y) => Math.max(x, y)))}.</p>
+      ${graficoReto(g)}
+      <p class="leyenda"><span><i class="pedido"></i>Pide el reto</span><span><i class="echado"></i>Echaste</span></p>
+      <p class="chico">${sumaTexto(a)} = ${miles(total)}.${total > N ? ` Son ${mon(total - N)} más que ${B ? 'lo que te faltaba' : 'tu meta'}.` : ''}${B ? ` Este reto partió el ${fecha(desde())}, cuando ya tenías ${mon(B)}.` : ''}</p>
+    </div>
     ${comoSeCalcula('info-reto', `${cuenta(lineas)}<p class="chico">Se redondea hacia arriba para llegar a la meta con monedas enteras.</p>`)}`;
 }
 
-// Tarjeta Proyección: recta de mínimos cuadrados, fecha estimada y gráfico
+// Barras: los vectores a (contorno) y d (relleno), hasta 12 semanas alrededor de la actual
+function graficoReto({ a, d, k }) {
+  const W = 320, H = 170, abajo = 24, arriba = 18, VER = 12;
+  const de = Math.max(0, Math.min(k - 7, a.length - VER)), ver = [...a.keys()].slice(de, de + VER);
+  const paso = W / Math.max(ver.length, 6), ancho = paso * .72;
+  const yMax = Math.max(1, ...ver.map(i => Math.max(a[i], d[i])));
+  const alto = y => y / yMax * (H - abajo - arriba);
+  // Sobre la barra: lo echado en las semanas pasadas, lo pedido en las que vienen y “echado/pedido” en la actual
+  const numero = i => (i > k ? a[i] : i < k || `${d[i]}/${a[i]}`.length > 4 ? d[i] : `${d[i]}/${a[i]}`);
+  const barra = (cls, x, y, w) => (y ? `<rect class="${cls}" x="${x}" y="${H - abajo - alto(y)}" width="${w}" height="${alto(y)}" rx="3"/>` : '');
+  return `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monedas por semana: esta es la semana ${k + 1}, el reto pide ${a[k]} y echaste ${d[k]}">
+    ${ver.map((i, j) => { const x = j * paso + (paso - ancho) / 2, cx = x + ancho / 2; return `
+      ${barra('echado', x, d[i], ancho)}${barra('pedido', x, a[i], ancho)}
+      <text x="${cx}" y="${H - abajo - alto(Math.max(a[i], d[i])) - 5}" text-anchor="middle"${i > k ? '' : ' class="fuerte"'}>${numero(i)}</text>
+      ${i === k ? `<rect class="ahora" x="${cx - 12}" y="${H - 19}" width="24" height="19" rx="9"/>` : ''}<text x="${cx}" y="${H - 5}" text-anchor="middle">${i + 1}</text>`; }).join('')}
+    <path class="eje" d="M0 ${H - abajo}H${W}"/>
+  </svg>`;
+}
+
+// ── Pestaña Proyección: recta de mínimos cuadrados, fecha estimada y gráfico ──
+const LEJOS = 3650; // más de 10 años: la fecha exacta no dice nada útil
 function pintarProyeccion() {
   const N = s.N, L = llevo(), pts = c.puntosDiarios(s.depositos, s.inicio), p = c.proyeccion(pts, N);
-  if (L >= N) return `<h2>Proyección</h2><p>Juntaste ${mon(L)}. ¡Meta cumplida!</p>`;
-  if (p.estado === 'pocos' || p.estado === 'sin-ritmo')
-    return '<h2>Proyección</h2><p class="chico">Echa monedas en 3 días distintos para ver cuándo llegas a tu meta.</p>';
+  const simple = (titulo, txt) => `<div class="tarjeta"><h2>${titulo}</h2><p>${txt}</p></div>`;
+  if (L >= N) return simple('¡Meta cumplida!', `Juntaste ${mon(L)}, ${pesos(c.aPesos(L))}.`);
+  if (p.estado === 'pocos' || p.estado === 'sin-ritmo') {
+    const faltan = Math.max(1, 3 - pts.length);
+    return simple('¿Cuándo llegas?', `Echa monedas en 3 días distintos y aquí verás la fecha. Te falta${faltan === 1 ? '' : 'n'} ${faltan} día${faltan === 1 ? '' : 's'}.`);
+  }
   const lista = pts.length <= 4 ? pts.map(q => `(${q})`).join(', ') : `${pts.slice(0, 3).map(q => `(${q})`).join(', ')}, …, (${pts.at(-1)})`;
   const lineas = [
     `Puntos (día, monedas): ${lista}`,
@@ -145,108 +168,187 @@ function pintarProyeccion() {
     `<b>m = (n·Σxy − Σx·Σy) / (n·Σx² − (Σx)²) ≈ ${dec(p.m, 3)}</b> monedas por día`,
     `<b>b = (Σy − m·Σx) / n ≈ ${dec(p.b, 2)}</b>`,
   ];
-  if (p.estado === 'estimada') lineas.push(`m·x + b = ${N}  →  x = (${N} − (${dec(p.b, 2)})) / ${dec(p.m, 3)} ≈ ${dec(p.xMeta)} → día ${p.diaMeta}`);
+  const despeje = (meta, q) => `x = (${miles(meta)} − (${dec(p.b, 2)})) / ${dec(p.m, 3)} ≈ ${dec(q.xMeta)} → día ${miles(q.diaMeta)}`;
   // La alcancía se llena cuando la misma recta llega a C
-  const C = cabenMonedas(), llena = c.proyeccion(pts, C);
-  const llenado = L >= C ? 'Tu alcancía ya está llena.'
-    : llena.estado === 'estimada' ? `Tu alcancía se llena aprox. el <b>${fechaLarga(c.fechaDelDia(s.inicio, llena.diaMeta))}</b>` : '';
-  if (llena.estado === 'estimada') lineas.push(`Alcancía llena: x = (${C} − (${dec(p.b, 2)})) / ${dec(p.m, 3)} ≈ ${dec(llena.xMeta)} → día ${llena.diaMeta}`);
-  const titular = p.estado === 'estimada'
-    ? `Llegas aprox. el <b>${fechaLarga(c.fechaDelDia(s.inicio, p.diaMeta))}</b>`
-    : 'Con 2 días el ritmo es preliminar: falta un día más para estimar la fecha.';
+  const C = caben(alcancia()), llena = c.proyeccion(pts, C), cuando = q => fechaLarga(c.fechaDelDia(s.inicio, q.diaMeta));
+  let titular = 'Falta un día más de depósitos para estimar la fecha', llenado = '';
+  if (p.estado === 'estimada') {
+    titular = p.diaMeta > LEJOS ? 'A este ritmo faltan más de 10 años' : cuando(p);
+    lineas.push(`m·x + b = ${miles(N)}  →  ${despeje(N, p)}`, `Alcancía llena: ${despeje(C, llena)}`);
+    llenado = L >= C ? 'Tu alcancía ya está llena.'
+      : llena.diaMeta > LEJOS ? ''
+      : C < N ? `Tu meta no cabe en la alcancía: se llena antes, aprox. el <b>${cuando(llena)}</b>.`
+      : `Tu meta cabe en la alcancía. Si sigues, se llena aprox. el <b>${cuando(llena)}</b>.`;
+  }
   return `
-    <h2>Proyección</h2>
-    <p>${titular}</p>
-    ${llenado && `<p>${llenado}</p>`}
-    <p class="chico">Tu ritmo: ${dec(p.ritmoSemanal)} monedas por semana · te faltan ${mon(N - L)}</p>
-    ${grafico(pts, p, N, C)}
+    <div class="tarjeta">
+      <h2>¿Cuándo llegas?</h2>
+      <p>${p.estado === 'estimada' && p.diaMeta <= LEJOS ? 'Llegas a tu meta aprox. el' : ''}<span class="fecha" style="display:block">${titular}</span></p>
+      <p>Echas unas <b>${dec(p.ritmoSemanal)} monedas por semana</b> y te faltan <b>${mon(N - L)}</b>.</p>
+      ${grafico(pts, p, N, C)}
+      ${llenado && `<p class="chico">${llenado}</p>`}
+    </div>
     ${comoSeCalcula('info-proyeccion', `
-      <p>x = días desde que partiste, y = monedas acumuladas. La recta que mejor pasa por los puntos es y = m·x + b.</p>
+      <p>Cada punto es un día con depósitos: x = días desde que partiste, y = monedas acumuladas. La recta que mejor pasa por los puntos es y = m·x + b.</p>
       ${cuenta(lineas)}`)}`;
 }
 
-// Gráfico SVG: puntos, recta y = m·x + b, meta N punteada y capacidad C si es menor que la meta. La escala a pantalla también es lineal.
+// Gráfico: puntos, recta y = m·x + b, meta N y capacidad C si es menor que la meta. La escala a pantalla también es lineal.
 function grafico(pts, p, N, C) {
-  const W = 320, H = 200, izq = 34, abajo = 20, arriba = 8, der = 8;
-  const xMax = Math.max(p.diaMeta ?? 0, pts.at(-1)[0], 1), yMax = Math.max(N, pts.at(-1)[1]);
+  const W = 320, H = 220, izq = 4, abajo = 22, arriba = 22, der = 6;
+  const [xFin, yFin] = pts.at(-1), xMax = Math.max(p.diaMeta ?? 0, xFin, 1), yMax = Math.max(N, yFin);
   const X = x => izq + x / xMax * (W - izq - der);
   const Y = y => H - abajo - y / yMax * (H - abajo - arriba);
-  const x0 = Math.max(0, -p.b / p.m), x1 = p.diaMeta ?? pts.at(-1)[0];
-  return `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monedas acumuladas por día y recta de proyección">
+  const x0 = Math.max(0, -p.b / p.m), x1 = p.diaMeta ?? xFin;
+  const dia = x => fechaCorta(c.fechaDelDia(s.inicio, x)), finalTexto = X(xFin) > 220;
+  return `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monedas acumuladas por día y recta de proyección hasta la meta de ${mon(N)}">
     <path class="eje" d="M${izq} ${arriba}V${H - abajo}H${W - der}"/>
     <line class="meta" x1="${izq}" x2="${W - der}" y1="${Y(N)}" y2="${Y(N)}"/>
-    ${C < N ? `<line class="tope" x1="${izq}" x2="${W - der}" y1="${Y(C)}" y2="${Y(C)}"/>
-    <text x="${W - der}" y="${Y(C) - 4}" text-anchor="end">alcancía llena: ${C}</text>` : ''}
+    ${C < N ? `<line class="tope" x1="${izq}" x2="${W - der}" y1="${Y(C)}" y2="${Y(C)}"/>` : ''}
     <line class="recta" x1="${X(x0)}" y1="${Y(p.m * x0 + p.b)}" x2="${X(x1)}" y2="${Y(p.m * x1 + p.b)}"/>
     ${pts.map(([x, y]) => `<circle cx="${X(x)}" cy="${Y(y)}" r="3"/>`).join('')}
-    <text x="${izq - 4}" y="${Y(N) + 4}" text-anchor="end">${N}</text>
-    <text x="${izq - 4}" y="${H - abajo}" text-anchor="end">0</text>
-    <text x="${izq}" y="${H - 4}">día 0</text>
-    <text x="${W - der}" y="${H - 4}" text-anchor="end">día ${xMax}</text>
+    ${C < N ? `<text x="${W - der}" y="${Y(C) - 6}" text-anchor="end">Alcancía llena: ${miles(C)}</text>` : ''}
+    <text x="${izq}" y="${Y(N) - 7}" class="fuerte">Meta: ${mon(N)}</text>
+    <text x="${finalTexto ? X(xFin) : X(xFin) + 24}" y="${finalTexto ? Math.max(Y(yFin) - 12, arriba + 16) : Math.min(Y(yFin) + 4, H - abajo - 6)}" text-anchor="${finalTexto ? 'end' : 'start'}" class="fuerte">Llevas ${miles(yFin)}</text>
+    <text x="${izq}" y="${H - 5}">${dia(0)}</text>
+    <text x="${W - der}" y="${H - 5}" text-anchor="end">${dia(xMax)}</text>
   </svg>`;
 }
 
-// Pinta todo. Sin meta guardada (primera visita) solo se ve Configurar.
+// ── Pintar todo. Sin meta guardada (primera visita) solo se ve la configuración ──
 function pintar() {
   document.body.classList.toggle('nuevo', !s.N);
-  if (!s.N) return;
-  const abiertos = [...document.querySelectorAll('details[open]')].map(d => d.id); // repintar no cierra los ⓘ
-  $('#alcancia').innerHTML = pintarAlcancia();
-  $('#reto').innerHTML = pintarReto();
-  $('#proyeccion').innerHTML = pintarProyeccion();
-  for (const id of abiertos) if (id) document.getElementById(id).open = true;
+  $('#franja').hidden = !s.ejemplo;
+  if (s.N) {
+    const abiertos = [...document.querySelectorAll('#reto details[open], #proyeccion details[open]')].map(d => d.id); // repintar no cierra las cuentas
+    pintarAlcancia();
+    $('#reto').innerHTML = pintarReto();
+    $('#proyeccion').innerHTML = pintarProyeccion();
+    for (const id of abiertos) { const d = document.getElementById(id); if (d) d.open = true; }
+  }
+  mostrarPestana();
 }
+function mostrarPestana() {
+  const pedida = location.hash.slice(1), cual = !s.N ? 'ajustes' : PESTANAS.includes(pedida) ? pedida : 'alcancia';
+  for (const id of PESTANAS) {
+    $('#' + id).classList.toggle('activa', id === cual);
+    const a = $(`.pestanas [href="#${id}"]`);
+    if (id === cual) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+}
+const ir = id => { history.replaceState(null, '', location.pathname + (id === 'alcancia' ? '' : '#' + id)); mostrarPestana(); scrollTo(0, 0); };
 
-// Formulario Configurar: muestra lo guardado y lo convierte en monedas al escribir
+// ── Configurar: muestra lo guardado y, al escribir, lo que implica cada reto ──
 function llenarFormulario() {
-  if (!s.N) return;
-  form.pesos.value = c.aPesos(s.N);
-  form.tipo.value = s.reto.tipo;
-  for (const k of ['m', 'n', 'a1']) form[k].value = s.reto[k];
-  for (const k of ['diametro', 'alto', 'f']) form[k].value = alcancia()[k];
+  if (s.N) {
+    form.pesos.value = c.aPesos(s.N);
+    form.tipo.value = s.reto.tipo;
+    for (const k of ['m', 'n', 'a1']) form[k].value = s.reto[k];
+    for (const k of ['diametro', 'alto', 'f']) form[k].value = alcancia()[k];
+  }
+  vistaPrevia();
 }
-const equivale = () => { form.equivale.value = `Equivale a ${mon(c.aMonedas(Number(form.pesos.value) || 0))} de $500`; };
+function leerFormulario(tipo = form.tipo.value) {
+  const N = c.aMonedas(+form.pesos.value || 0), reto = { tipo, m: +form.m.value, n: +form.n.value, a1: +form.a1.value };
+  const usa = { parejo: ['m'], escalera: [], plazo: ['n', 'a1'] }[tipo];
+  const cambia = !!s.N && (N !== s.N || tipo !== s.reto.tipo || usa.some(k => reto[k] !== s.reto[k]));
+  return { N, reto, cambia, porJuntar: N - (!s.N ? 0 : cambia ? llevo() : base()) };
+}
+function vistaPrevia() {
+  const ver = { // una frase por reto, con la meta escrita
+    parejo: a => `${mon(a[0])} por semana, durante ${sem(a.length)}.`,
+    escalera: a => `Una más cada semana: ${sem(a.length)}, la última de ${mon(a.at(-1))}.`,
+    plazo: a => `${sem(a.length)}: partes con ${miles(a[0])} y terminas con ${miles(a.at(-1))}.`,
+  };
+  for (const tipo in ver) {
+    const { reto, porJuntar } = leerFormulario(tipo), ok = porJuntar > 0 && reto.m >= 1 && reto.n >= 2 && reto.n <= 104 && reto.a1 >= 1;
+    form['ver-' + tipo].value = ok ? ver[tipo](c.reto(reto, porJuntar)) : '';
+  }
+  const { N, cambia, porJuntar } = leerFormulario(), L = s.N ? llevo() : 0;
+  form.equivale.value = N ? `Son ${mon(N)} de $500.` : 'Escribe un monto de $500 o más.';
+  form.caben.value = `${dec(+form.diametro.value)} × ${dec(+form.alto.value)} cm, caben ${mon(caben({ diametro: +form.diametro.value, alto: +form.alto.value, f: +form.f.value }))}`;
+  form.cambio.hidden = !(cambia && L);
+  form.cambio.value = porJuntar > 0 ? `El reto nuevo parte hoy y cuenta lo que ya tienes: ${mon(L)}. Quedan ${miles(porJuntar)} por juntar.` : `Con ${mon(L)} ya cumpliste esa meta.`;
+}
+form.addEventListener('input', vistaPrevia);
+form.addEventListener('invalid', e => { for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }, true); // un error no queda escondido
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const antes = JSON.stringify(s), primera = !s.N, ahora = new Date().toISOString(), { N, reto, cambia } = leerFormulario();
+  // Cambiar la meta o el reto conserva los depósitos: el reto nuevo parte hoy
+  s = { inicio: ahora, depositos: [], ...s, N,
+    reto: { ...reto, desde: primera || cambia ? ahora : desde() },
+    alcancia: { diametro: +form.diametro.value, alto: +form.alto.value, f: +form.f.value } };
+  guardar(); ir('alcancia');
+  if (primera) navigator.storage?.persist?.(); else avisar('Cambios guardados', antes);
+});
+
+// ── Aviso con Deshacer: guarda cómo estaba todo antes del cambio ──
+let anterior, reloj;
+function avisar(texto, antes) {
+  anterior = antes;
+  $('#aviso-texto').textContent = texto;
+  $('#aviso').classList.add('visible');
+  clearTimeout(reloj);
+  reloj = setTimeout(() => $('#aviso').classList.remove('visible'), 7000);
+}
+function agregar(n, f = new Date()) {
+  const antes = JSON.stringify(s);
+  s.reto.desde ??= s.inicio; // si el depósito es anterior al inicio, se corre el inicio pero no el reto
+  if (f < new Date(s.inicio)) s.inicio = c.fechaDelDia(f, 0).toISOString();
+  s.depositos.push({ fecha: f.toISOString(), n });
+  s.depositos.sort((p, q) => new Date(p.fecha) - new Date(q.fecha));
+  guardar();
+  $('#cae').classList.remove('cayendo'); void $('#cae').getBoundingClientRect(); $('#cae').classList.add('cayendo');
+  avisar(`Anotaste ${mon(n)}`, antes);
+}
 
 // Datos de ejemplo: la alcancía partió hace 8 semanas, con los depósitos de c.EJEMPLO
 function cargarEjemplo() {
   const E = c.EJEMPLO, inicio = c.fechaDelDia(new Date(), -E.hoy);
   s = {
-    N: E.N, reto: { tipo: E.tipo, m: 4, n: 10, a1: 1 }, alcancia: c.ALCANCIA, inicio: inicio.toISOString(),
+    ejemplo: true, N: E.N, reto: { tipo: E.tipo, m: 4, n: 10, a1: 1 }, alcancia: c.ALCANCIA, inicio: inicio.toISOString(),
     depositos: E.dias.map(([x, n]) => ({ fecha: new Date(c.fechaDelDia(inicio, x).setHours(12)).toISOString(), n })),
   };
-  llenarFormulario(); guardar();
+  guardar(); ir('alcancia');
+}
+function empezarDeNuevo() {
+  localStorage.removeItem(CLAVE); s = {}; form.reset();
+  $('#aviso').classList.remove('visible');
+  llenarFormulario(); pintar(); ir('alcancia');
 }
 
-const agregar = n => { if (n >= 1) { s.depositos.push({ fecha: new Date().toISOString(), n }); guardar(); } };
+let instalador;
+const varias = $('#varias');
 const acciones = {
   mas1: () => agregar(1),
-  varias: () => agregar(Math.floor($('#varias').value)),
-  borrar: b => { if (confirm('¿Borrar este depósito?')) { s.depositos.splice(b.dataset.i, 1); guardar(); } },
-  ejemplo: cargarEjemplo,
-  'borrar-todo': () => {
-    if (!confirm('¿Borrar la meta y todos los depósitos? No se puede deshacer.')) return;
-    localStorage.removeItem(CLAVE); s = {}; form.reset(); equivale(); pintar();
+  varias: () => { varias.reset(); varias.dia.value = varias.dia.max = isoDia(new Date()); $('#hoja').showModal(); },
+  borrar: b => {
+    const antes = JSON.stringify(s), [d] = s.depositos.splice(b.dataset.i, 1);
+    guardar(); avisar(`Borraste ${mon(d.n)}`, antes);
+    $('#aviso button').focus(); // el botón × ya no existe
   },
+  deshacer: () => { s = JSON.parse(anterior); $('#aviso').classList.remove('visible'); guardar(); $('.pestanas [aria-current]').focus(); },
+  ejemplo: cargarEjemplo,
+  'salir-ejemplo': empezarDeNuevo,
+  'borrar-todo': () => { if (confirm('¿Borrar la meta y todos los depósitos? No se puede deshacer.')) empezarDeNuevo(); },
+  instalar: () => instalador.prompt(),
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-accion]');
   if (b) acciones[b.dataset.accion](b);
 });
-form.addEventListener('input', equivale);
-form.addEventListener('submit', e => {
-  e.preventDefault();
-  const f = Object.fromEntries(new FormData(form));
-  // Cambiar la meta o el reto conserva los depósitos; la primera vez parte la alcancía hoy
-  s = { inicio: new Date().toISOString(), depositos: [], ...s,
-    N: c.aMonedas(Number(f.pesos)), reto: { tipo: f.tipo, m: +f.m, n: +f.n, a1: +f.a1 },
-    alcancia: { diametro: +f.diametro, alto: +f.alto, f: +f.f } };
-  guardar();
-  $('#alcancia').scrollIntoView({ behavior: 'smooth' });
+varias.addEventListener('submit', e => {
+  if (e.submitter?.value === 'cancelar') return;
+  const [y, m, d] = varias.dia.value.split('-').map(Number);
+  agregar(+varias.n.value, varias.dia.value === isoDia(new Date()) ? new Date() : new Date(y, m - 1, d, 23, 59));
 });
+addEventListener('hashchange', () => { mostrarPestana(); scrollTo(0, 0); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalador = e; $('#instalar').hidden = false; }); // solo Android y Chrome
 
 if (new URLSearchParams(location.search).has('ejemplo')) { // ?ejemplo para la demo y las capturas
-  cargarEjemplo();
+  if (!s.N || s.ejemplo || confirm('¿Reemplazar tus datos por los de ejemplo? No se puede deshacer.')) cargarEjemplo();
   history.replaceState(null, '', location.pathname); // sin esto, recargar volvería a pisar los datos
 }
-llenarFormulario(); equivale(); pintar();
+llenarFormulario(); pintar();
 navigator.serviceWorker?.register('sw.js');

@@ -34,6 +34,24 @@ export function retoConPlazo(N, n, a1) {
   return Array.from({ length: n }, (_, k) => a1 + k * d);
 }
 
+// El reto elegido para juntar N monedas.
+export function reto({ tipo, m, n, a1 }, N) {
+  return tipo === 'parejo' ? retoParejo(N, m) : tipo === 'plazo' ? retoConPlazo(N, n, a1) : retoEscalera(N);
+}
+
+// Un reto cambiado a mitad de camino parte en `desde`: lo echado antes es la base y se descuenta de la meta.
+export function separarDepositos(depositos, desde) {
+  const antes = depositos.filter(d => new Date(d.fecha) < new Date(desde));
+  return { base: suma(antes.map(d => d.n)), delReto: depositos.filter(d => !antes.includes(d)) };
+}
+
+// D − A en la semana k, en palabras. Si es negativo solo por la semana en curso, todavía no es un atraso.
+export function estadoReto(D, A, k) {
+  if (D[k] > A[k]) return 'adelante';
+  if (D[k] === A[k]) return 'al-dia';
+  return D[k] >= (A[k - 1] ?? 0) ? 'semana' : 'atras';
+}
+
 // ── Cilindros (P4): cuántas monedas caben en la alcancía ──
 // Moneda de $500: 26 mm de diámetro y 1,6 mm de espesor, medida con pie de metro. Todo en cm.
 export const volumenCilindro = (diametro, alto) => Math.PI * (diametro / 2) ** 2 * alto; // V = π·r²·h
