@@ -127,3 +127,13 @@ assert.equal(c.monedasEnVolumen(c.volumenAlcancia(c.ALCANCIA), 0.6), 284);
 // Ejemplo del seguimiento de la Etapa 2: a = (2, 6, 10), d = (3, 5, 12)
 assert.deepEqual(c.resta([3, 5, 12], [2, 6, 10]), [1, -1, 2]);
 assert.deepEqual(c.resta(c.acumulados([3, 5, 12]), c.acumulados([2, 6, 10])), [1, 0, 2]);
+
+// Copia de respaldo: vuelve igual, y un archivo ajeno o alterado no entra
+const { leerCopia } = await import('./public/copia.js');
+const dia0 = '2026-12-01T12:00:00.000Z', estado = { N: 200, reto: { tipo: 'escalera', m: 4, n: 10, a1: 1, desde: dia0 }, alcancia: c.ALCANCIA, inicio: dia0, depositos: [{ fecha: dia0, n: 3 }], sacadas: 2, anteriores: [{ monedas: 200, hasta: dia0 }] };
+const copia = datos => JSON.stringify({ app: 'moneda-a-moneda', datos });
+assert.deepEqual(leerCopia(copia(estado)), estado);
+for (const malo of ['hola', '{}', 'null', copia(null), copia({ ...estado, N: '<b>' }), copia({ ...estado, N: 0 }), copia({ ...estado, reto: { tipo: 'x' } }),
+  copia({ ...estado, depositos: [{ fecha: 'ayer', n: 1 }] }), copia({ ...estado, depositos: [{ fecha: dia0, n: 1.5 }] }), JSON.stringify({ app: 'otra', datos: estado })]) assert.throws(() => leerCopia(malo), undefined, malo);
+assert.equal(leerCopia(copia({ ...estado, extra: '<script>' })).extra, undefined);
+assert.equal(leerCopia(copia({ ...estado, reto: { ...estado.reto, n: 0 } })).reto.n, 10); // campo que Escalera no usa

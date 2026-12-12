@@ -7,7 +7,8 @@ Está hecha con HTML, CSS y JavaScript, sin librerías. Los datos se guardan en 
 | Archivo | Qué hace |
 |---|---|
 | `public/calculos.js` | toda la matemática: función lineal, sucesiones, cuadrática, mínimos cuadrados, vectores y cilindro |
-| `public/app.js` | estado, pestañas, gráficos y botones |
+| `public/app.js` | estado, pestañas, gráficos, botones y recorrido de la primera visita |
+| `public/copia.js` | revisa una copia de respaldo antes de usarla |
 | `public/vista.js` | letra y accesibilidad: tamaño, tema, contraste y movimiento |
 | `public/index.html`, `public/estilos.css` | la página y su aspecto |
 | `public/sw.js`, `public/manifest.webmanifest` | instalación y uso sin conexión |

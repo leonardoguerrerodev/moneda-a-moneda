@@ -1,5 +1,6 @@
 // app.js: estado en localStorage, pestañas, dibujo y botones. La matemática está en calculos.js.
 import * as c from './calculos.js';
+import { leerCopia } from './copia.js';
 
 const CLAVE = 'moneda-a-moneda';
 const PESTANAS = ['alcancia', 'reto', 'proyeccion', 'ajustes'];
@@ -8,7 +9,8 @@ const NOMBRES = { parejo: 'Parejo', escalera: 'Escalera', plazo: 'Con plazo' };
 const $ = sel => document.querySelector(sel);
 const form = $('#configurar');
 
-// Estado: { N, reto: {tipo, m, n, a1, desde}, alcancia: {diametro, alto, f, volumen?}, inicio, depositos: [{fecha, n}], ejemplo }
+// Estado: { N, reto: {tipo, m, n, a1, desde}, alcancia: {diametro, alto, f, volumen?}, inicio, depositos: [{fecha, n}], ejemplo,
+//   sacadas: monedas que ya sacaste de la alcancía sin cambiar de meta, anteriores: [{monedas, hasta}] de las alcancías ya abiertas }
 let s = cargar();
 function cargar() {
   try {
@@ -40,6 +42,7 @@ const zoom = () => parseFloat(getComputedStyle(document.documentElement).fontSiz
 
 // Datos derivados del estado
 const llevo = () => c.suma(s.depositos.map(d => d.n));
+const adentro = () => Math.max(0, llevo() - (s.sacadas ?? 0)); // lo que hay hoy en la alcancía
 const alcancia = () => s.alcancia ?? c.ALCANCIA; // los datos guardados por versiones viejas no la traen
 const caben = a => c.monedasEnVolumen(c.volumenAlcancia(a), a.f);
 const desde = () => s.reto.desde ?? s.inicio; // cuándo partió el reto actual
@@ -59,7 +62,7 @@ function seguimiento() {
 // ── Pestaña Alcancía: los elementos ya están en index.html, aquí solo cambian sus valores ──
 function pintarAlcancia() {
   const N = s.N, L = llevo(), g = seguimiento(), k = g.k, C = caben(alcancia()), listo = L >= N;
-  const lleno = Math.min(1, C ? L / C : 1), pct = dec(lleno * 100, 0);
+  const dentro = adentro(), lleno = Math.min(1, C ? dentro / C : 1), pct = dec(lleno * 100, 0);
   $('#total').textContent = pesos(c.aPesos(L));
   $('#avance').innerHTML = `<b>${miles(L)}</b> de ${mon(N)} (${pesos(c.aPesos(N))}) · ${Math.min(100, Math.floor(L / N * 100))}\u00a0%`;
   $('#barra').max = N; $('#barra').value = Math.min(L, N);
@@ -73,13 +76,14 @@ function pintarAlcancia() {
     : `Esta semana llevas <b>${miles(van)}</b> de las <b>${miles(toca)}</b> del reto.`;
   $('#monedas').innerHTML = listo || k >= g.n || toca > 20 ? '' : Array.from({ length: toca }, (_, i) => `<i${i < van ? ' class="echada"' : ''}></i>`).join('');
 
-  // Chanchito: se llena desde abajo según lo físico (llevo / capacidad), no según la meta. El hueco va de y = 80 a y = 30; con una moneda ya se ve algo
-  $('#nivel').style.transform = `translateY(${L ? 76 - 46 * lleno : 100}px)`;
+  // Chanchito: se llena desde abajo según lo físico (lo que hay adentro / capacidad), no según la meta. El hueco va de y = 80 a y = 30; con una moneda ya se ve algo
+  $('#nivel').style.transform = `translateY(${dentro ? 76 - 46 * lleno : 100}px)`;
   $('#chanchito').classList.toggle('contento', listo);
   $('#chanchito').setAttribute('aria-label', `Alcancía llena al ${pct} %`);
-  $('#caben').innerHTML = `Caben <b>${mon(C)}</b> y va llena al <b>${pct}\u00a0%</b>.${C < N ? ' Tu meta no cabe: tendrás que vaciarla antes de llegar.' : ''}`;
+  $('#caben').innerHTML = `Caben <b>${mon(C)}</b> y va llena al <b>${pct}\u00a0%</b>.${listo ? '' : lleno === 1 ? ' Ya no caben más: ábrela y sigue con tu meta.' : C < N - (s.sacadas ?? 0) ? ' Tu meta no cabe: tendrás que vaciarla antes de llegar.' : ''}`;
+  $('#abrir').hidden = !dentro;
 
-  const [cls, ico, txt] = listo ? ['bien', 'bien', `¡Llegaste a tu meta! <a href="#ajustes">Poner una meta nueva</a>`] : {
+  const [cls, ico, txt] = listo ? ['bien', 'bien', `¡Llegaste a tu meta! <button type="button" data-accion="abrir">Abrir la alcancía y empezar otra</button>`] : {
     adelante: ['bien', 'sube', `Vas ${mon(g.dif)} adelante del reto`],
     'al-dia': ['bien', 'bien', 'Vas al día con el reto'],
     semana: ['', 'reloj', `Te falta${g.dif === -1 ? '' : 'n'} ${mon(-g.dif)} para ponerte al día. Tienes hasta el ${fecha(c.fechaDelDia(desde(), k * 7 + 6))}.`],
@@ -94,6 +98,9 @@ function pintarAlcancia() {
   $('#historial').hidden = filas.length <= 3;
   $('#historial-titulo').textContent = `Ver ${miles(filas.length - 3)} más`;
   $('#todos').innerHTML = filas.slice(3).join('');
+  const antes = s.anteriores ?? [];
+  $('#anteriores').hidden = !antes.length;
+  $('#anteriores ul').innerHTML = antes.map(x => `<li>${mon(x.monedas)} (${pesos(c.aPesos(x.monedas))}) · ${fechaCorta(x.hasta)}</li>`).reverse().join('');
 
   $('#cuenta-seguimiento').innerHTML = `
     <p>Cada semana el reto pide aₖ monedas y tú echas dₖ. La resta d − a muestra cada semana; para el total se suman las dos hasta esta semana (la ${k + 1}) y se restan.</p>
@@ -202,7 +209,7 @@ function pintarProyeccion() {
   if (L >= N) return simple('¡Meta cumplida!', `Juntaste ${mon(L)}, ${pesos(c.aPesos(L))}.`);
   if (p.estado === 'pocos' || p.estado === 'sin-ritmo') {
     const faltan = Math.max(1, 3 - pts.length);
-    return simple('¿Cuándo llegas?', `Echa monedas en 3 días distintos y aquí verás la fecha. Te falta${faltan === 1 ? '' : 'n'} ${faltan} día${faltan === 1 ? '' : 's'}.`);
+    return simple('¿Cuándo llegas?', `Echa monedas en 3 días distintos y aquí verás la fecha. Te falta${faltan === 1 ? '' : 'n'} ${faltan} día${faltan === 1 ? '' : 's'}.</p><p class="monedas" aria-hidden="true">${[0, 1, 2].map(i => `<i${i < 3 - faltan ? ' class="echada"' : ''}></i>`).join('')}`);
   }
   const abreviar = (v, sep) => (v.length <= 4 ? v : [...v.slice(0, 3), '…', v.at(-1)]).join(sep), lista = abreviar(pts.map(q => `(${q.map(miles).join(', ')})`), ', ');
   const lineas = [
@@ -212,12 +219,12 @@ function pintarProyeccion() {
     `<b>b = (Σy − m·Σx) / n ≈ ${dec(p.b, 2)}</b>`,
   ];
   const despeje = (meta, q) => `x = (${miles(meta)} − ${p.b < 0 ? `(${dec(p.b, 2)})` : dec(p.b, 2)}) / ${dec(p.m, 3)} ≈ ${dec(q.xMeta)} → día ${miles(q.diaMeta)}`;
-  // La alcancía se llena cuando la misma recta llega a C
-  const C = caben(alcancia()), llena = c.proyeccion(pts, C), cuando = q => fechaLarga(c.fechaDelDia(s.inicio, q.diaMeta));
+  // La alcancía se llena cuando la misma recta llega a C (más lo que ya se sacó al abrirla)
+  const sacadas = s.sacadas ?? 0, C = caben(alcancia()) + sacadas, llena = c.proyeccion(pts, C), cuando = q => fechaLarga(c.fechaDelDia(s.inicio, q.diaMeta));
   let titular = 'Falta un día más de depósitos para estimar la fecha', llenado = '', aviso = '', distancias = '';
   if (p.estado === 'estimada') {
     titular = p.diaMeta > LEJOS ? 'A este ritmo faltan más de 10 años' : cuando(p);
-    lineas.push(`m·x + b = ${miles(N)}  →  ${despeje(N, p)}`, `Alcancía llena: ${despeje(C, llena)}`);
+    lineas.push(`m·x + b = ${miles(N)}  →  ${despeje(N, p)}`, `Alcancía llena${sacadas ? ` (caben ${miles(C - sacadas)} más las ${miles(sacadas)} que ya sacaste)` : ''}: ${despeje(C, llena)}`);
     const { d, max, r2 } = c.dispersion(pts, p), firme = c.fiabilidad(pts, r2), [cls, ico, txt] = FIRMEZA[firme];
     aviso = `<p class="estado firmeza ${cls}">${icono(ico)}<span>${txt}</span></p>`;
     distancias = `
@@ -297,6 +304,9 @@ function pintar() {
     $('#proyeccion').innerHTML = pintarProyeccion();
     for (const id of abiertos) { const d = document.getElementById(id); if (d) d.open = true; }
   }
+  // Apariencia va primero, salvo en la primera visita: ahí lo primero es la meta. Se mueve solo si hace falta, para no perder el foco
+  const apariencia = $('#vista');
+  if (s.N ? form.previousElementSibling !== apariencia : form.nextElementSibling !== apariencia) form[s.N ? 'before' : 'after'](apariencia);
   mostrarPestana();
 }
 function mostrarPestana() {
@@ -339,9 +349,9 @@ function vistaPrevia() {
   form.m.disabled = form.tipo.value !== 'parejo';
   form.n.disabled = form.a1.disabled = form.tipo.value !== 'plazo';
   const ver = { // una frase por reto, con la meta escrita
-    parejo: a => `${mon(a[0])} por semana, durante ${sem(a.length)}.`,
-    escalera: a => `Una más cada semana: ${sem(a.length)}, la última de ${mon(a.at(-1))}.`,
-    plazo: a => `${sem(a.length)}: partes con ${miles(a[0])} y terminas con ${miles(a.at(-1))}.`,
+    parejo: a => `${mon(a[0])} (${pesos(c.aPesos(a[0]))}) por semana, durante ${sem(a.length)}.`,
+    escalera: a => `Una más cada semana: ${sem(a.length)}, la última de ${mon(a.at(-1))} (${pesos(c.aPesos(a.at(-1)))}).`,
+    plazo: a => `${sem(a.length)}: partes con ${miles(a[0])} y terminas con ${miles(a.at(-1))} (${pesos(c.aPesos(a.at(-1)))}).`,
   };
   for (const tipo in ver) {
     const { reto, porJuntar } = leerFormulario(tipo), ok = porJuntar > 0 && reto.m >= 1 && reto.n >= 2 && reto.n <= 104 && reto.a1 >= 1;
@@ -372,12 +382,13 @@ let anterior, reloj;
 function avisar(texto, antes) {
   anterior = antes;
   $('#aviso-texto').textContent = texto;
+  $('#aviso button').hidden = !antes;
   $('#aviso').classList.add('visible');
   clearTimeout(reloj);
   reloj = setTimeout(() => $('#aviso').classList.remove('visible'), 20000); // 20 s: alcanza para leerlo con calma o con lector de pantalla
 }
 function agregar(n, f = new Date()) {
-  const antes = JSON.stringify(s);
+  const antes = JSON.stringify(s), faltaba = llevo() < s.N;
   s.reto.desde ??= s.inicio; // si el depósito es anterior al inicio, se corre el inicio pero no el reto
   if (f < new Date(s.inicio)) s.inicio = c.fechaDelDia(f, 0).toISOString();
   s.depositos.push({ fecha: f.toISOString(), n });
@@ -385,22 +396,133 @@ function agregar(n, f = new Date()) {
   guardar();
   $('#cae').classList.remove('cayendo'); void $('#cae').getBoundingClientRect(); $('#cae').classList.add('cayendo');
   avisar(`Anotaste ${mon(n)}`, antes);
+  if (faltaba && llevo() >= s.N) celebrar();
+}
+// Lluvia de monedas, una sola vez: al cruzar la meta
+function celebrar() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-quieto')) return;
+  const lluvia = document.createElement('div');
+  lluvia.className = 'lluvia'; lluvia.setAttribute('aria-hidden', 'true');
+  lluvia.innerHTML = Array.from({ length: 18 }, (_, i) => `<i style="left: ${(i * 61) % 97}%; animation-delay: ${(i * i * 53) % 700}ms"></i>`).join('');
+  document.body.append(lluvia);
+  setTimeout(() => lluvia.remove(), 2600);
 }
 
+// ── Abrir la alcancía: empezar otra desde cero, o vaciarla y seguir con la misma meta ──
+function preguntarAbrir() {
+  const n = adentro(), listo = llevo() >= s.N;
+  $('#abrir-texto').textContent = `Adentro hay ${mon(n)}: ${pesos(c.aPesos(n))}.`;
+  $('[data-accion="abrir-seguir"]').hidden = listo || !n; // con la meta cumplida no hay con qué seguir
+  $('#abierta').showModal();
+}
+function abrirAlcancia(seguir) {
+  const antes = JSON.stringify(s), ahora = new Date().toISOString();
+  $('#abierta').close();
+  if (seguir) s.sacadas = llevo();
+  else s = { ...s, anteriores: [...(s.anteriores ?? []), { monedas: llevo(), hasta: ahora }], depositos: [], sacadas: 0, inicio: ahora, reto: { ...s.reto, desde: ahora } };
+  guardar();
+  if (!seguir) ir('ajustes');
+  avisar(seguir ? 'Alcancía vacía. Sigues con tu meta' : 'Alcancía nueva. Elige tu meta', antes);
+}
+
+// ── Copia de respaldo: un archivo con todo, para otro teléfono ──
+async function guardarCopia() {
+  const nombre = `moneda-a-moneda-${isoDia(new Date())}.json`;
+  const archivo = new File([JSON.stringify({ app: 'moneda-a-moneda', datos: s })], nombre, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [archivo] })) { // en iPhone, la hoja de compartir permite “Guardar en Archivos”
+    try { await navigator.share({ files: [archivo] }); return; } catch (error) { if (error.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(archivo); a.download = nombre; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+$('#copia').addEventListener('change', async e => {
+  const [archivo] = e.target.files; let nuevo;
+  if (!archivo) return;
+  try { nuevo = leerCopia(await archivo.text()); } catch { /* se avisa abajo */ }
+  e.target.value = ''; // para poder elegir el mismo archivo otra vez
+  if (!nuevo) return avisar('Ese archivo no es una copia de Moneda a Moneda');
+  if (s.N && !s.ejemplo && !confirm(`¿Reemplazar lo que tienes por la copia, con ${mon(c.suma(nuevo.depositos.map(d => d.n)))}?`)) return;
+  const antes = JSON.stringify(s);
+  s = nuevo; guardar(); ir('alcancia'); avisar('Copia recuperada', antes);
+});
+
+// Al volver a la app pueden haber pasado días, o haberse anotado algo en otra ventana
+function releer() {
+  const guardado = localStorage.getItem(CLAVE);
+  if (cuadro.open) { propio = cargar(); return; }
+  if (guardado !== (s.N ? JSON.stringify(s) : null)) { // solo si cambió: así no se pierde lo que estés escribiendo en Ajustes
+    s = cargar(); $('#aviso').classList.remove('visible'); llenarFormulario();
+  }
+  pintar();
+}
+addEventListener('storage', e => { if (e.key === CLAVE || e.key === null) releer(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) releer(); });
+
 // Datos de ejemplo: la alcancía partió hace 8 semanas, con los depósitos de c.EJEMPLO
-function cargarEjemplo() {
+function estadoEjemplo() {
   const E = c.EJEMPLO, inicio = c.fechaDelDia(new Date(), -E.hoy);
-  s = {
+  return {
     ejemplo: true, N: E.N, reto: { tipo: E.tipo, m: 4, n: 10, a1: 1 }, alcancia: c.ALCANCIA, inicio: inicio.toISOString(),
     depositos: E.dias.map(([x, n]) => ({ fecha: new Date(c.fechaDelDia(inicio, x).setHours(12)).toISOString(), n })),
   };
-  guardar(); ir('alcancia');
 }
+const cargarEjemplo = () => { s = estadoEjemplo(); guardar(); ir('alcancia'); };
 function empezarDeNuevo() {
   localStorage.removeItem(CLAVE); s = {}; form.reset();
   $('#aviso').classList.remove('visible');
   llenarFormulario(); pintar(); ir('alcancia');
 }
+
+// ── Recorrido: parte solo la primera vez y se repite desde Ajustes. Sin meta propia usa el ejemplo, que nunca se guarda ──
+const VISTO = 'moneda-a-moneda-recorrido';
+const PASOS = [ // pestaña, qué se ilumina, título y texto. El saludo no ilumina nada
+  ['alcancia', null, 'Llena tu alcancía, moneda a moneda', 'Te muestro cómo funciona en seis pasos, con datos de ejemplo.'],
+  ['alcancia', '.heroe > div', 'Cuánto llevas', 'Aquí ves cuánto has juntado y cuánto falta para tu meta.'],
+  ['alcancia', '.mas-uno', 'Anota cada moneda', 'Cada vez que eches una moneda de $500 a tu alcancía, toca aquí.'],
+  ['alcancia', '[data-accion="varias"]', '¿Varias, o de otro día?', 'Agrégalas aquí. Si te equivocas, toca Deshacer.'],
+  ['reto', '#reto .grafico', 'Tu reto de la semana', 'En Reto ves cuántas monedas te tocan cada semana. Las barras llenas son las que echaste.'],
+  ['proyeccion', '#proyeccion .tarjeta > p', 'Cuándo llegas', 'En Proyección, con 3 días de depósitos, la app calcula la fecha en que llegarías a tu meta.'],
+  ['ajustes', '.pestanas [href="#ajustes"]', 'A tu manera', 'En Ajustes cambias la meta, el reto, la medida de tu alcancía, la letra y el modo claro u oscuro.'],
+];
+const cuadro = $('#recorrido'), foco = $('#foco');
+let paso = 0, propio; // propio: el estado real, que vuelve al terminar
+function empezarRecorrido(desdePaso) {
+  propio = s;
+  if (!s.N) s = estadoEjemplo();
+  pintar(); foco.hidden = false;
+  cuadro.showModal(); mostrarPaso(desdePaso);
+}
+function mostrarPaso(i) {
+  paso = i;
+  const [pestana, , titulo, texto] = PASOS[i], ultimo = i === PASOS.length - 1;
+  ir(pestana);
+  $('#recorrido-dibujo').style.display = i ? 'none' : '';
+  $('#recorrido-paso').textContent = i ? `Paso ${i} de ${PASOS.length - 1}` : '';
+  $('#recorrido-titulo').textContent = titulo;
+  $('#recorrido-texto').textContent = texto;
+  $('[data-accion="recorrido-saltar"]').hidden = ultimo;
+  $('[data-accion="recorrido-atras"]').hidden = i < 2;
+  $('#recorrido-sigue').textContent = !i ? 'Empezar' : !ultimo ? 'Siguiente' : propio.N ? 'Listo' : 'Poner mi meta';
+  $('#recorrido-sigue').focus();
+  ubicarPaso();
+}
+// Deja lo iluminado en el espacio libre y el cuadro abajo; si no cabe ahí, el cuadro va arriba
+function ubicarPaso() {
+  if (!cuadro.open) return;
+  const el = PASOS[paso][1] && $(PASOS[paso][1]), alto = cuadro.offsetHeight + 24, libre = innerHeight - alto;
+  if (el && !el.closest('.pestanas')) { const q = el.getBoundingClientRect(); scrollBy(0, q.top - Math.max(16, (libre - q.height) / 2)); }
+  const r = el ? el.getBoundingClientRect() : { left: -99, top: -99, bottom: 0, width: 0, height: 0 }; // sin nada que iluminar, la luz sale de la pantalla
+  const aire = el?.closest('.pestanas') ? 2 : 8;
+  cuadro.classList.toggle('arriba', !!el && r.bottom + aire > libre && r.top - aire > alto);
+  Object.assign(foco.style, { left: `${r.left - aire}px`, top: `${r.top - aire}px`, width: `${r.width + 2 * aire}px`, height: `${r.height + 2 * aire}px` });
+}
+cuadro.addEventListener('close', () => { // también con Escape o el botón atrás de Android
+  localStorage.setItem(VISTO, '1');
+  s = propio; foco.hidden = true;
+  pintar(); ir('alcancia');
+});
+addEventListener('resize', ubicarPaso);
 
 let instalador;
 const varias = $('#varias');
@@ -417,6 +539,16 @@ const acciones = {
   'salir-ejemplo': empezarDeNuevo,
   'borrar-todo': () => { if (confirm('¿Borrar la meta y todos los depósitos? No se puede deshacer.')) empezarDeNuevo(); },
   instalar: () => instalador.prompt(),
+  abrir: preguntarAbrir,
+  'abrir-nueva': () => abrirAlcancia(false),
+  'abrir-seguir': () => abrirAlcancia(true),
+  'abrir-no': () => $('#abierta').close(),
+  'guardar-copia': guardarCopia,
+  'recuperar-copia': () => $('#copia').click(),
+  recorrido: () => empezarRecorrido(1),
+  'recorrido-saltar': () => cuadro.close(),
+  'recorrido-atras': () => mostrarPaso(paso - 1),
+  'recorrido-sigue': () => (paso === PASOS.length - 1 ? cuadro.close() : mostrarPaso(paso + 1)),
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-accion]');
@@ -436,4 +568,5 @@ if (new URLSearchParams(location.search).has('ejemplo')) { // ?ejemplo para la d
   history.replaceState(null, '', location.pathname); // sin esto, recargar volvería a pisar los datos
 }
 llenarFormulario(); pintar();
+if (!s.N && !localStorage.getItem(VISTO)) empezarRecorrido(0);
 navigator.serviceWorker?.register('sw.js');

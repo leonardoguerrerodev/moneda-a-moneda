@@ -25,6 +25,9 @@
     <symbol id="i-baja" viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M15 17h6v-6"/></symbol>
     <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"/></symbol>
+    <symbol id="i-luna" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></symbol>
     <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
     <!-- La moneda de $500: anillo plateado con laureles y estrella, centro dorado. Los colores van aquí: el CSS no llega a un <use> dentro de otro -->
     <symbol id="moneda" viewBox="0 0 100 100">
@@ -89,6 +92,8 @@
         <h3>Tus depósitos</h3>
         <ul class="lista" id="ultimos"></ul>
         <details id="historial"><summary id="historial-titulo"></summary><ul class="lista" id="todos"></ul></details>
+        <details id="anteriores"><summary>Alcancías anteriores</summary><ul class="lista"></ul></details>
+        <button type="button" class="btn" id="abrir" data-accion="abrir">Abrí mi alcancía</button>
       </div>
 
       <div class="tarjeta cuentas">
@@ -101,18 +106,19 @@
     <section id="proyeccion"></section>
 
     <section id="ajustes">
-      <form class="tarjeta cuentas" id="vista">
-        <details><summary>Letra y accesibilidad</summary><div>
-          <fieldset><legend>Tamaño de letra</legend><div class="segmentos">
+      <form class="tarjeta" id="vista">
+        <h2>Apariencia</h2>
+        <fieldset><legend>Modo claro u oscuro</legend><div class="segmentos">
+            <label><input type="radio" name="tema" value="claro"><svg class="ic" aria-hidden="true"><use href="#i-sol"/></svg>Claro</label>
+            <label><input type="radio" name="tema" value="oscuro"><svg class="ic" aria-hidden="true"><use href="#i-luna"/></svg>Oscuro</label>
+            <label><input type="radio" name="tema" value="auto"><svg class="ic" aria-hidden="true"><use href="#i-auto"/></svg>Automático</label>
+        </div></fieldset>
+        <fieldset><legend>Tamaño de letra</legend><div class="segmentos">
             <label style="font-size: 15px"><input type="radio" name="letra" value="normal">Normal</label>
             <label style="font-size: 18px"><input type="radio" name="letra" value="grande">Grande</label>
             <label style="font-size: 21px"><input type="radio" name="letra" value="muy-grande">Muy grande</label>
-          </div></fieldset>
-          <fieldset><legend>Colores</legend><div class="segmentos">
-            <label><input type="radio" name="tema" value="auto">Automático</label>
-            <label><input type="radio" name="tema" value="claro">Claro</label>
-            <label><input type="radio" name="tema" value="oscuro">Oscuro</label>
-          </div></fieldset>
+        </div></fieldset>
+        <details><summary>Más opciones para ver mejor</summary><div>
           <label class="interruptor"><input type="checkbox" role="switch" name="grandes">Íconos y botones grandes</label>
           <label class="interruptor"><input type="checkbox" role="switch" name="contraste">Más contraste</label>
           <label class="interruptor"><input type="checkbox" role="switch" name="legible">Letra más fácil de leer</label>
@@ -125,7 +131,7 @@
           <h2>Dale una meta a tu alcancía</h2>
           <p>Anota cada moneda de $500 que eches. La app te dice cuántas te tocan cada semana y cuándo llegas.</p>
         </div>
-        <h2 class="solo-usado">Ajustes</h2>
+        <h2 class="solo-usado">Tu meta y tu reto</h2>
         <label>¿Cuánto quieres juntar? ($)
           <input type="number" name="pesos" inputmode="numeric" min="500" max="10000000" step="1" required value="100000">
         </label>
@@ -162,6 +168,8 @@
         <button type="button" class="enlace solo-nuevo" data-accion="ejemplo">Probar con datos de ejemplo</button>
       </form>
 
+      <button type="button" class="btn" data-accion="recorrido">Ver el recorrido</button>
+
       <div class="tarjeta cuentas">
         <details class="instalar">
           <summary>Instalar la app</summary>
@@ -170,7 +178,16 @@
           <p><b>Android:</b> en Chrome, abre el menú ⋮ y elige “Instalar app”.</p>
           <p>Instálala antes de empezar a anotar. En iPhone, la app instalada no comparte los datos con Safari, y Safari puede borrar los de una página sin instalar si pasas una semana sin abrirla. Instalada funciona sin conexión.</p>
         </details>
-        <p class="privado"><svg class="ic" aria-hidden="true"><use href="#i-candado"/></svg>Tus datos no salen de este teléfono: no hay cuentas ni servidor.</p>
+        <details>
+          <summary>Copia de respaldo</summary>
+          <p>Guarda un archivo con tu meta y tus depósitos. Sirve para cambiar de teléfono o si se borran los datos.</p>
+          <input type="file" id="copia" accept=".json,application/json" hidden>
+          <div class="pareja">
+            <button type="button" class="btn solo-usado" data-accion="guardar-copia">Guardar copia</button>
+            <button type="button" class="btn" data-accion="recuperar-copia">Recuperar copia</button>
+          </div>
+        </details>
+        <p class="privado"><svg class="ic" aria-hidden="true"><use href="#i-candado"/></svg>No hay cuentas ni servidor: tus datos quedan en este teléfono, salvo que guardes una copia.</p>
       </div>
       <button type="button" class="btn peligro solo-usado" data-accion="borrar-todo">Borrar todos los datos</button>
     </section>
@@ -191,6 +208,32 @@
       <button class="btn principal">Agregar</button>
       <button class="enlace" value="cancelar" formnovalidate>Cancelar</button>
     </form>
+  </dialog>
+
+  <dialog id="abierta" aria-labelledby="abierta-titulo">
+    <div class="opciones">
+      <h2 id="abierta-titulo">¿Abriste tu alcancía?</h2>
+      <p id="abrir-texto"></p>
+      <button type="button" class="btn principal" data-accion="abrir-nueva">Empezar otra desde cero</button>
+      <button type="button" class="btn" data-accion="abrir-seguir">La vacié y sigo con mi meta</button>
+      <button type="button" class="enlace" data-accion="abrir-no">Cancelar</button>
+    </div>
+  </dialog>
+
+  <!-- Recorrido: #foco ilumina una parte de la página y el cuadro la explica -->
+  <div id="foco" hidden></div>
+  <dialog id="recorrido" aria-labelledby="recorrido-titulo">
+    <svg id="recorrido-dibujo" viewBox="0 0 136 110" aria-hidden="true"><use href="#chanchito" width="136" height="110"/></svg>
+    <div aria-live="polite">
+      <p class="chico" id="recorrido-paso"></p>
+      <h2 id="recorrido-titulo"></h2>
+      <p id="recorrido-texto"></p>
+    </div>
+    <div class="botones">
+      <button type="button" class="enlace" data-accion="recorrido-saltar">Saltar</button>
+      <button type="button" class="btn" data-accion="recorrido-atras">Atrás</button>
+      <button type="button" class="btn principal" data-accion="recorrido-sigue" id="recorrido-sigue" autofocus></button>
+    </div>
   </dialog>
 
   <div class="aviso" id="aviso"><span id="aviso-texto" role="status"></span><button type="button" data-accion="deshacer">Deshacer</button></div>
